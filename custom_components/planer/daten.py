@@ -120,6 +120,9 @@ class Planer:
             "erinnerungen": e.get("erinnerungen", STANDARD_ERINNERUNGEN),
             "aufgaben_sortierung": e.get("aufgaben_sortierung", "faellig"),
             "ausgeblendete_tags": e.get("ausgeblendete_tags", []),
+            # Tage, an denen die Person alles für heute erledigt hat (für die Serie im Heute-Tab)
+            "geschafft_tage": e.get("geschafft_tage", []),
+            "feier": e.get("feier", True),
             "tag_von": e.get("tag_von", 7),
             "tag_bis": e.get("tag_bis", 22),
             # Schichten: None = Kalender „<Vorname> Arbeit“ automatisch, "" = nicht übertragen
@@ -492,6 +495,16 @@ class Planer:
             e["aufgaben_sortierung"] = v if v in ("faellig", "prio", "bereich", "neu", "az") else "faellig"
         if "ausgeblendete_tags" in werte and isinstance(werte["ausgeblendete_tags"], list):
             e["ausgeblendete_tags"] = list(dict.fromkeys(_text(x, 40).lstrip("#").lower() for x in werte["ausgeblendete_tags"] if _text(x, 40)))[:100]
+        if "geschafft_tag" in werte:
+            tag = str(werte["geschafft_tag"] or "")
+            try:
+                date.fromisoformat(tag)
+            except ValueError:
+                tag = ""
+            if tag:
+                e["geschafft_tage"] = sorted(set(e.get("geschafft_tage", [])) | {tag})[-400:]
+        if "feier" in werte:
+            e["feier"] = bool(werte["feier"])
         if "standard_kalender" in werte:
             e["standard_kalender"] = str(werte["standard_kalender"]) if werte["standard_kalender"] else None
         if "handy" in werte:

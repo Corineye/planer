@@ -388,12 +388,14 @@ async def ws_notiz_loeschen(hass: HomeAssistant, connection: websocket_api.Activ
         vol.Required("type"): f"{DOMAIN}/ansicht",
         vol.Optional("aufgaben_sortierung"): str,
         vol.Optional("ausgeblendete_tags"): [str],
+        vol.Optional("geschafft_tag"): str,
+        vol.Optional("feier"): bool,
     }
 )
 @websocket_api.async_response
 async def ws_ansicht(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Sortierung und ausgeblendete Hashtags der Aufgabenlisten, gilt nur für die angemeldete Person."""
-    werte = {k: msg[k] for k in ("aufgaben_sortierung", "ausgeblendete_tags") if k in msg}
+    werte = {k: msg[k] for k in ("aufgaben_sortierung", "ausgeblendete_tags", "geschafft_tag", "feier") if k in msg}
     await _planer(hass).einstellung(connection.user.id, werte)
     connection.send_result(msg["id"], {"ok": True})
 
