@@ -731,6 +731,30 @@ ul.zeitleiste>li.jetzt span{position:absolute;right:0;top:-10px;font-size:var(--
 /* Hinweis mit Rückgängig */
 .toast{position:fixed;left:50%;bottom:calc(var(--s5) + env(safe-area-inset-bottom,0px));z-index:30;transform:translate(-50%,24px);opacity:0;display:flex;align-items:center;gap:var(--s3);max-width:min(560px,calc(100% - 32px));padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r-voll);background:#1c1c1e;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:var(--t-sub);transition:transform .3s var(--bewegung),opacity .2s ease}
 .toast.an{transform:translate(-50%,0);opacity:1}
+#feier{position:fixed;inset:0;pointer-events:none;z-index:40}
+#feier canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
+#feier .lob{position:absolute;left:50%;top:calc(var(--s3) + env(safe-area-inset-top,0px));transform:translate(-50%,-140%);opacity:0;padding:var(--s2) var(--s4);border-radius:var(--r-voll);background:#1c1c1e;color:#fff;font-size:var(--t-sub);font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .2s ease}
+#feier .lob.an{transform:translate(-50%,0);opacity:1}
+.finale{position:fixed;inset:0;z-index:39;display:grid;place-items:center;background:color-mix(in srgb,var(--bg,#fff) 55%,transparent);opacity:0;transition:opacity .3s ease;cursor:pointer}
+.finale.an{opacity:1}
+.fin-inhalt{width:min(320px,calc(100% - 48px));box-sizing:border-box;text-align:center;display:grid;gap:var(--s1);justify-items:center;padding:var(--s5) var(--s6,32px);border-radius:28px;background:var(--card);box-shadow:0 20px 60px rgba(0,0,0,.18);transform:scale(.85);transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.finale.an .fin-inhalt{transform:none}
+.fin-kreis{width:72px;height:72px;border-radius:50%;background:#34c759;color:#fff;display:grid;place-items:center;margin-bottom:var(--s2)}
+.fin-kreis svg{width:38px;height:38px}
+.fin-kreis path{stroke-dasharray:24;stroke-dashoffset:24}
+.finale.an .fin-kreis path{animation:fin-zeichnen .45s .25s ease-out forwards}
+@keyframes fin-zeichnen{to{stroke-dashoffset:0}}
+.fin-inhalt strong{font-size:22px;color:var(--fg)}
+.fin-inhalt .fin-text{font-size:var(--t-sub);color:var(--muted)}
+.fin-serie{margin-top:var(--s2);font-size:var(--t-sub);font-weight:600;color:#c93400;background:rgba(255,149,0,.16);padding:4px 12px;border-radius:var(--r-voll)}
+.fring{width:24px;height:24px;flex:none}
+.fring circle{fill:none;stroke-width:4}
+.fring .bahn{stroke:var(--line2)}
+.fring .wert{stroke:#34c759;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .7s cubic-bezier(.34,1.4,.64,1)}
+.fring.voll{animation:fring-puls .6s ease-out}
+@keyframes fring-puls{50%{transform:scale(1.2)}}
+.tkarte h2 .serie{display:inline-flex;align-items:center;gap:3px;font-size:var(--t-fuss);font-weight:600;color:#c93400;background:rgba(255,149,0,.16);padding:2px 8px;border-radius:var(--r-voll);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){#feier .lob,.finale,.fin-inhalt,.fring .wert{transition:none}.fring.voll,.finale.an .fin-kreis path{animation:none}.fin-kreis path{stroke-dashoffset:0}}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .toast .knopf.text{color:#64b0ff;flex:none}
 .schmal .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
@@ -1656,6 +1680,8 @@ class PlanerPanel extends HTMLElement {
         <div id="app"></div>
         <div id="ansage" class="sr" role="status" aria-live="polite"></div>
         <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+        <div id="feier" aria-hidden="true"><canvas></canvas><div class="lob"></div></div>
+        <div class="finale" id="finale" role="status" hidden><div class="fin-inhalt"><div class="fin-kreis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><strong>Alles erledigt!</strong><span class="fin-text"></span><span class="fin-serie" hidden></span></div></div>
         <dialog id="blatt" aria-labelledby="blatt-titel"></dialog>
         <dialog id="einst" aria-labelledby="einst-titel"></dialog>
         <dialog id="tagdlg" aria-labelledby="tag-titel"></dialog>
@@ -2144,6 +2170,7 @@ class PlanerPanel extends HTMLElement {
         aus.length ? { text: "Alle einblenden", aktion: () => this._ansichtSpeichern({ ausgeblendete_tags: [] }) } : null, "-",
         ...tags.map((t) => ({ text: `#${t}`, aktiv: aus.includes(t), aktion: () => this._ansichtSpeichern({ ausgeblendete_tags: aus.includes(t) ? aus.filter((x) => x !== t) : [...aus, t] }) })),
       ], { titel: "Hashtags ausblenden", tastatur: i?.tastatur }) } : null,
+      { text: "Erledigt-Feier", aktiv: this._feierAn(), aktion: () => { const an = !this._feierAn(); this._ansichtSpeichern({ feier: an }); this._sagen(an ? "Erledigt-Feier an" : "Erledigt-Feier aus"); } },
     ];
   }
 
@@ -2172,6 +2199,18 @@ class PlanerPanel extends HTMLElement {
     const wiederHeute = alle.filter((a) => a.wiederholung && (a.verlauf || []).includes(h) && a.status === "offen");
     const naechste = ueber[0] || this._sortiert(heuteOffen.filter((a) => a.uhrzeit && a.uhrzeit >= hhmm(jetztMin)))[0] || top[0] || this._sortiert(heuteOffen)[0] || ohne[0];
     this._naechste = naechste ? naechste.id : null;
+    // Fortschritt für heute: erledigt vs. noch offen (heute fällig + überfällig)
+    const geschafft = fertig.length + wiederHeute.length;
+    this._fortschritt = { erledigt: geschafft, offen: heuteOffen.length + ueber.length, tag: h };
+    const feier = this._daten.einst?.feier !== false;
+    const fortHtml = (() => {
+      const f = this._fortschritt, gesamt = f.erledigt + f.offen;
+      if (!feier || !gesamt) return "";
+      const u = 2 * Math.PI * 15, anteil = f.erledigt / gesamt;
+      const serie = this._serie();
+      return `<svg class="fring${f.offen ? "" : " voll"}" viewBox="0 0 36 36" role="img" aria-label="${f.erledigt} von ${gesamt} erledigt"><circle class="bahn" cx="18" cy="18" r="15"/><circle class="wert" cx="18" cy="18" r="15" style="stroke-dasharray:${u.toFixed(2)};stroke-dashoffset:${(u * (1 - anteil)).toFixed(2)}"/></svg>`
+        + (serie > 1 ? `<span class="serie" title="${serie} Tage in Folge alles erledigt"><span aria-hidden="true">🔥</span> ${serie}<span class="sr"> Tage in Folge alles erledigt</span></span>` : "");
+    })();
     const vorbei = (html) => html.replace(/^<li( class="([^"]*)")?/, (m, _k, k) => `<li class="${k || ""} vorbei"`);
     const karte = (tag, i) => {
       const heute = i === 0;
@@ -2221,7 +2260,7 @@ class PlanerPanel extends HTMLElement {
       const id = `g-${tag}`;
       const chips = schs.length ? `<div class="schicht-chips">${schs.map(({ a: sc, wer }) => `<span class="schicht-chip" style="--k:${sc.farbe}"><b>${esc(sc.kurz || sc.name)}</b> ${esc(sc.name)}${sc.von && sc.bis ? ` <span class="sz">${esc(sc.von)}–${esc(sc.bis)}</span>` : ""}${wer ? ` <span class="sw">${esc(wer)}</span>` : ""}</span>`).join("")}</div>` : "";
       return `<section class="gruppe tkarte ${heute ? "heute" : ""}" aria-labelledby="${id}">
-        <h2 id="${id}">${esc(name)}, ${esc((() => { const d = ausIso(tag); const m = MONATE[d.getMonth()]; return `${d.getDate()}. ${m.length > 4 ? m.slice(0, 3) + "." : m}`; })())}${this._wetterHtml(tag)}</h2>
+        <h2 id="${id}">${heute ? fortHtml : ""}${esc(name)}, ${esc((() => { const d = ausIso(tag); const m = MONATE[d.getMonth()]; return `${d.getDate()}. ${m.length > 4 ? m.slice(0, 3) + "." : m}`; })())}${this._wetterHtml(tag)}</h2>
         ${chips}
         ${ganz.length ? `<ul class="termine ganztag" aria-label="Ganztägig">${ganz.map((t) => this._terminZeile(t, tag)).join("")}</ul>` : ""}
         ${items.length ? `<ul class="liste" aria-label="Einträge">${items.join("")}</ul>` : heute ? `<p class="leer">Für heute ist nichts offen.</p>` : ""}
@@ -3878,6 +3917,8 @@ class PlanerPanel extends HTMLElement {
       if (!jetztErledigt && a.wiederholung) { this._sagen("Wiederkehrende Aufgabe ist schon auf den nächsten Termin gesetzt."); return; }
       const vorher = { datum: a.datum || null, top: a.top || null };
       const li = this._abhakAnimation(a.id);
+      const vorFort = this._fortschritt ? { ...this._fortschritt } : null;
+      if (jetztErledigt) this._funken(li?.querySelector(".haken"));
       const [neu] = await Promise.all([
         this._ws({ type: "planer/erledigen", aufgabe_id: a.id, erledigt: jetztErledigt }),
         jetztErledigt ? new Promise((ok) => setTimeout(ok, 380)).then(() => this._zuklappen(li)) : null,
@@ -3888,6 +3929,7 @@ class PlanerPanel extends HTMLElement {
       this._sagen(text);
       if (jetztErledigt) this._hinweis(text, () => this._ws({ type: "planer/erledigen", aufgabe_id: a.id, erledigt: false, rueckgaengig: vorher }));
       await this._lesen();
+      if (jetztErledigt) this._feiern(vorFort);
       return;
     }
     if (art === "morgen") {
@@ -4017,6 +4059,110 @@ class PlanerPanel extends HTMLElement {
     setTimeout(() => { dlg.close(); dlg.classList.remove("schliesst"); }, 200);
   }
 
+  // ---- Erledigt-Feier: Funken, Lob, Konfetti-Finale, Serie ----
+  _feierAn() { return this._daten?.einst?.feier !== false; }
+  _ruhig() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  // Tage in Folge mit „alles erledigt“, bis heute oder gestern
+  _serie() {
+    const tage = new Set(this._daten?.einst?.geschafft_tage || []);
+    let d = ausIso(this._tag);
+    if (!tage.has(iso(d))) d = plusTage(d, -1);
+    let n = 0;
+    while (tage.has(iso(d)) && n < 1000) { n++; d = plusTage(d, -1); }
+    return n;
+  }
+  _partikel() {
+    if (this._fx) return this._fx;
+    const cv = this.shadowRoot.querySelector("#feier canvas");
+    const ctx = cv.getContext("2d");
+    let teile = [], laeuft = false, w = 0, h = 0;
+    const groesse = () => { const d = Math.min(2, devicePixelRatio || 1); w = innerWidth; h = innerHeight; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+    const schritt = () => {
+      ctx.clearRect(0, 0, w, h);
+      teile = teile.filter((p) => p.l > 0 && p.y < h + 20);
+      for (const p of teile) {
+        p.vx *= p.luft; p.vy = p.vy * p.luft + p.g; p.x += p.vx; p.y += p.vy; p.l -= 1; p.rot += p.vr;
+        const a = Math.max(0, Math.min(1, p.l / 18));
+        ctx.globalAlpha = a; ctx.fillStyle = p.f;
+        if (p.k) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.s / 2, -p.s / 4, p.s, (p.s / 2) * Math.abs(Math.cos(p.rot * 2)) + 1); ctx.restore(); }
+        else { ctx.beginPath(); ctx.arc(p.x, p.y, p.s * a, 0, 7); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1;
+      if (teile.length) requestAnimationFrame(schritt); else { laeuft = false; ctx.clearRect(0, 0, w, h); cv.style.display = "none"; }
+    };
+    const los = () => { if (!laeuft) { laeuft = true; cv.style.display = "block"; groesse(); requestAnimationFrame(schritt); } };
+    const farben = () => { const st = getComputedStyle(this._app || this); return [st.getPropertyValue("--accent").trim() || "#0066cc", "#34c759", "#ffcc00", "#ff9500", "#ff2d55", "#af52de"]; };
+    this._fx = {
+      funken: (x, y, n = 16) => { const f = farben(); for (let i = 0; i < n; i++) { const wi = (Math.PI * 2 * i) / n + Math.random() * 0.4, v = 2.2 + Math.random() * 2.6; teile.push({ x, y, vx: Math.cos(wi) * v, vy: Math.sin(wi) * v, g: 0.06, luft: 0.92, l: 26 + Math.random() * 14, s: 2 + Math.random() * 2, f: f[i % 3], rot: 0, vr: 0 }); } los(); },
+      konfetti: (n = 140) => { const f = farben(); for (let i = 0; i < n; i++) teile.push({ x: Math.random() * innerWidth, y: -10 - Math.random() * innerHeight * 0.4, vx: (Math.random() - 0.5) * 2, vy: 1.5 + Math.random() * 2.5, g: 0.05, luft: 0.985, l: 160 + Math.random() * 80, s: 7 + Math.random() * 5, f: f[i % f.length], k: true, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 }); los(); },
+    };
+    return this._fx;
+  }
+  _funken(knopf) {
+    if (!knopf || !this._feierAn() || this._ruhig() || this.shadowRoot.querySelector("dialog[open]")) return;
+    const r = knopf.getBoundingClientRect();
+    if (!r.width) return;
+    this._partikel().funken(r.left + r.width / 2, r.top + r.height / 2, 16);
+  }
+  _vibrieren(muster) { try { navigator.vibrate?.(muster); } catch (e) { /* egal */ } }
+  _feiern(vor) {
+    const f = this._fortschritt;
+    if (!this._feierAn() || !f || !vor || f.tag !== vor.tag || this._ansicht !== "heute") return;
+    if (f.erledigt <= vor.erledigt) return;
+    const gesamt = f.erledigt + f.offen;
+    const allesFertig = !f.offen && vor.offen;
+    if (allesFertig) this._geschafftMerken();
+    // Ring vom alten Stand aus weich auffüllen (die Karte wurde gerade neu gezeichnet)
+    const wert = this._app?.querySelector(".fring .wert");
+    const vg = vor.erledigt + vor.offen;
+    if (wert && vg && !this._ruhig()) {
+      const u = 2 * Math.PI * 15, ziel = wert.style.strokeDashoffset;
+      wert.style.transition = "none";
+      wert.style.strokeDashoffset = (u * (1 - vor.erledigt / vg)).toFixed(2);
+      wert.getBoundingClientRect();
+      wert.style.transition = "";
+      wert.style.strokeDashoffset = ziel;
+    }
+    if (allesFertig) return this._finale(gesamt);
+    this._vibrieren(12);
+    const LOB = ["Stark!", "Weiter so!", "Läuft bei dir!", "Super gemacht!", "Ein Ding weniger!", "Sauber!"];
+    this._lob(`${LOB[(f.erledigt - 1) % LOB.length]} ${f.erledigt} von ${gesamt}`);
+  }
+  _lob(text) {
+    const el = this.shadowRoot.querySelector("#feier .lob");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("an"); void el.offsetWidth; el.classList.add("an");
+    clearTimeout(this._lobTimer);
+    this._lobTimer = setTimeout(() => el.classList.remove("an"), 1800);
+  }
+  // Heute als „alles erledigt“ merken (für die Serie) und Kopf mit Flamme neu zeichnen
+  _geschafftMerken() {
+    const tag = this._tag, e = this._daten.einst;
+    if ((e.geschafft_tage || []).includes(tag)) return;
+    e.geschafft_tage = [...(e.geschafft_tage || []), tag];
+    this._ws({ type: "planer/ansicht", geschafft_tag: tag }).catch(() => {});
+    this._zeichnen();
+  }
+  _finale(anzahl) {
+    const serie = this._serie();
+    const fin = this.shadowRoot.getElementById("finale");
+    fin.querySelector(".fin-text").textContent = `${anzahl === 1 ? "1 Aufgabe" : `${anzahl} Aufgaben`} heute geschafft`;
+    const se = fin.querySelector(".fin-serie");
+    se.hidden = serie < 2;
+    se.textContent = `🔥 ${serie} Tage in Folge`;
+    clearTimeout(this._lobTimer);
+    this.shadowRoot.querySelector("#feier .lob")?.classList.remove("an");
+    this._sagen(`Alles erledigt! ${anzahl} Aufgaben heute geschafft.`);
+    this._vibrieren([15, 60, 25]);
+    if (!this._ruhig()) this._partikel().konfetti();
+    fin.hidden = false;
+    requestAnimationFrame(() => fin.classList.add("an"));
+    const zu = () => { fin.classList.remove("an"); clearTimeout(this._finTimer); setTimeout(() => { fin.hidden = true; }, 300); };
+    fin.onclick = zu;
+    clearTimeout(this._finTimer);
+    this._finTimer = setTimeout(zu, 2600);
+  }
   _abhakAnimation(id) {
     const li = this._app?.querySelector(`li.aufgabe[data-id="${CSS_escape(id)}"]`);
     li?.classList.add("abgehakt");
