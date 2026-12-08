@@ -474,6 +474,29 @@ class Planer:
                     "aktiv": bool(x.get("aktiv", True)),
                 })
             self.allgemein["regeln"] = sauber
+        if "verknuepfungen" in werte and isinstance(werte["verknuepfungen"], list):
+            alt = {x.get("id"): x for x in self.allgemein.get("verknuepfungen") or []}
+            sauber = []
+            for x in werte["verknuepfungen"][:10]:
+                if not isinstance(x, dict) or not str(x.get("liste", "")).startswith("todo."):
+                    continue
+                v_id = _text(x.get("id"), 12) or uuid.uuid4().hex[:8]
+                sauber.append({
+                    "id": v_id,
+                    "liste": _text(x.get("liste"), 120),
+                    "person": _text(x.get("person"), 64) or GEMEINSAM,
+                    "bereich": _text(x.get("bereich"), 40).lstrip("#").lower(),
+                    "art": x.get("art") if x.get("art") in ("spiegeln", "beide", "eingang") else "beide",
+                    "aktiv": bool(x.get("aktiv", True)),
+                    # Nur Planer-Aufgaben ab diesem Zeitpunkt gehen in die Liste
+                    "seit": (alt.get(v_id) or {}).get("seit") or dt_util.now().isoformat(timespec="seconds"),
+                })
+            self.allgemein["verknuepfungen"] = sauber
+            # Aufgaben gelöschter Verknüpfungen entknüpfen
+            ids = {v["id"] for v in sauber}
+            for a in self.aufgaben.values():
+                if (a.get("verknuepft") or {}).get("v") and a["verknuepft"]["v"] not in ids:
+                    a.pop("verknuepft", None)
         if "ausgeblendet" in werte and isinstance(werte["ausgeblendet"], list):
             self.allgemein["ausgeblendet"] = [str(x) for x in werte["ausgeblendet"]][:100]
             await self.async_personen()
