@@ -23,6 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import DOMAIN, GEMEINSAM, PANEL_PFAD, URL_BASIS
 from .daten import Planer
 from .automatik import Automatik
+from .verknuepfung import Verknuepfungen
 from .erinnerung import Erinnerungen
 from .schichtkalender import Schichtkalender
 from .sicherung import Sicherung
@@ -66,6 +67,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     automatik = Automatik(hass, planer)
     automatik.neu_laden()
     daten["automatik"] = automatik
+    verknuepfungen = Verknuepfungen(hass, planer)
+    verknuepfungen.neu_laden()
+    daten["verknuepfungen"] = verknuepfungen
 
     if not daten.get("pfad"):
         await hass.http.async_register_static_paths([StaticPathConfig(URL_BASIS, str(ORDNER), False)])
@@ -115,6 +119,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sich.async_stop()
     if auto := hass.data.get(DOMAIN, {}).pop("automatik", None):
         auto.stoppen()
+    if verkn := hass.data.get(DOMAIN, {}).pop("verknuepfungen", None):
+        verkn.stoppen()
     if sk := hass.data.get(DOMAIN, {}).pop("schichtkalender", None):
         sk.stoppen()
     hass.services.async_remove(DOMAIN, "hinzufuegen")

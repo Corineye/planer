@@ -3505,6 +3505,22 @@ class PlanerPanel extends HTMLElement {
           <button type="button" class="knopf primaer" id="r-speichern">Regel speichern</button>
           <p class="fehler" id="r-fehler" role="alert"></p>
         </div></details>
+      </fieldset>
+      <fieldset id="verkn"><legend>Verknüpfte Listen</legend>
+        <p class="hinweis">Gleicht eine To-do-Liste aus Home Assistant, zum Beispiel eine Alexa-Liste, mit dem Planer ab. Einträge der Liste werden Aufgaben, Abhaken, Umbenennen und Löschen wirkt in beide Richtungen.</p>
+        ${(d.verknuepfungen || []).length ? `<ul class="regel-liste">${d.verknuepfungen.map((x) => `<li>
+          <span class="regel-text"><b>${esc(name(x.liste))}</b><span class="hinweis">${esc(VERKN_ARTEN[x.art] || x.art)} · ${esc((personen.find(([id]) => id === x.person) || [, "Gemeinsam"])[1])}${x.bereich ? ` · #${esc(x.bereich)}` : ""}${st[x.liste] ? "" : " · Liste nicht gefunden"}</span></span>
+          <label class="schalter" title="Verknüpfung an/aus"><input type="checkbox" data-verkn-an="${esc(x.id)}" ${x.aktiv !== false ? "checked" : ""} aria-label="Verknüpfung ${esc(name(x.liste))} aktiv"></label>
+          <button type="button" class="knopf klein gefahr" data-verkn-weg="${esc(x.id)}">Löschen</button></li>`).join("")}</ul>` : ""}
+        <details class="regel-neu"><summary class="knopf">Liste verknüpfen</summary><div class="regel-form">
+          <div class="feld"><label for="v-liste">To-do-Liste</label><select id="v-liste">${(d.alle_todo || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></div>
+          <div class="feld"><label for="v-art">Wie abgleichen?</label><select id="v-art">${Object.entries(VERKN_ARTEN).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
+          <div class="reihe"><div class="feld"><label for="v-wer">Aufgaben für</label><select id="v-wer">${personen.map(([id, n]) => `<option value="${esc(id)}" ${id === d.ich ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+            <div class="feld"><label for="v-ber">Bereich (optional)</label><input id="v-ber" placeholder="alexa"></div></div>
+          <p class="hinweis">Bei „In beide Richtungen“ gehen neue Planer-Aufgaben dieser Person in die Liste, mit Bereich nur Aufgaben aus diesem Bereich.</p>
+          <button type="button" class="knopf primaer" id="v-speichern">Verknüpfung speichern</button>
+          <p class="fehler" id="v-fehler" role="alert"></p>
+        </div></details>
       </fieldset>`;
   }
   _regelnBinden(dlg) {
@@ -3558,6 +3574,20 @@ class PlanerPanel extends HTMLElement {
       await speichern([...(d.regeln || []), neu], `Regel „${titel}“ gespeichert`);
     });
     dlg.querySelectorAll("[data-regel-weg]").forEach((b) => b.addEventListener("click", () => speichern((d.regeln || []).filter((x) => x.id !== b.dataset.regelWeg), "Regel gelöscht")));
+    const vSpeichern = async (verknuepfungen, text) => {
+      try { await this._ws({ type: "planer/allgemein", werte: { verknuepfungen } }); } catch (e) { return; }
+      d.verknuepfungen = verknuepfungen;
+      this._sagen(text);
+      this._einstellungen();
+    };
+    $("v-speichern")?.addEventListener("click", async () => {
+      const liste = $("v-liste").value;
+      if (!liste) { $("v-fehler").textContent = "Es gibt keine To-do-Liste zum Verknüpfen."; return; }
+      if ((d.verknuepfungen || []).some((x) => x.liste === liste)) { $("v-fehler").textContent = "Diese Liste ist schon verknüpft."; return; }
+      await vSpeichern([...(d.verknuepfungen || []), { liste, art: $("v-art").value, person: $("v-wer").value, bereich: $("v-ber").value.trim().replace(/^#/, ""), aktiv: true }], "Liste verknüpft");
+    });
+    dlg.querySelectorAll("[data-verkn-weg]").forEach((b) => b.addEventListener("click", () => vSpeichern((d.verknuepfungen || []).filter((x) => x.id !== b.dataset.verknWeg), "Verknüpfung gelöscht")));
+    dlg.querySelectorAll("[data-verkn-an]").forEach((c) => c.addEventListener("change", () => vSpeichern((d.verknuepfungen || []).map((x) => (x.id === c.dataset.verknAn ? { ...x, aktiv: c.checked } : x)), c.checked ? "Verknüpfung an" : "Verknüpfung aus")));
     dlg.querySelectorAll("[data-regel-an]").forEach((c) => c.addEventListener("change", () => speichern((d.regeln || []).map((x) => (x.id === c.dataset.regelAn ? { ...x, aktiv: c.checked } : x)), c.checked ? "Regel an" : "Regel aus")));
   }
 
@@ -5587,6 +5617,7 @@ class PlanerPanel extends HTMLElement {
   }
 }
 
+const VERKN_ARTEN = { beide: "In beide Richtungen", spiegeln: "Nur Einträge der Liste spiegeln", eingang: "Als Eingang (danach aus der Liste löschen)" };
 const SENSOR_ARTEN = { schicht_heute: "Schicht heute", schicht_morgen: "Schicht morgen", naechste_schicht: "Nächster Schichtbeginn", offene_aufgaben: "Offene Aufgaben heute", ueberfaellig: "Überfällige Aufgaben" };
 
 function CSS_escape(s) { return String(s).replace(/["\\]/g, "\\$&"); }

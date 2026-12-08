@@ -112,6 +112,7 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
 - **Aufgabenlisten sortieren und ausblenden** (v0.10): im „⋯“-Menü von Heute und Demnächst nach Fällig, Priorität, Bereich, Neueste zuerst oder A–Z sortieren und #Hashtags ausblenden („n ausgeblendet“ zeigt sie wieder). Gilt pro Person.
 - **Gemeinsamer Kalender mit Einzel-To-dos** (v0.10): bei „Gemeinsam“ und „Alle“ zeigt der Kalender-Reiter auch die Aufgaben von Corin und Linda, mit Avatar.
 - **Schicht-Statistik** (v0.10): Kalender › Schichten › „⋯“ › „Statistik …“: Arbeitsstunden, Schichtarten, Wochenenden, Nachtstunden, freie Tage und Vergleich zum Vormonat.
+- **Verknüpfte Listen** (v0.14): Einstellungen › Verknüpfte Listen gleicht eine To-do-Liste aus Home Assistant mit dem Planer ab, zum Beispiel eine Alexa-Liste aus der Integration „Alexa Devices“. Einträge der Liste werden Aufgaben der gewählten Person; Abhaken, Wieder-öffnen, Umbenennen und Löschen wirkt in beide Richtungen. Bei „In beide Richtungen“ gehen neue Planer-Aufgaben der Person (ab dem Verknüpfen, optional nur aus einem Bereich) auch in die Liste. Abgleich sofort bei Änderungen und alle 2 Minuten. Schutz: verschwinden auf einmal mehr als 5 Einträge (oder ist die Liste leer), wird nichts gelöscht.
 
 ## Daten
 
