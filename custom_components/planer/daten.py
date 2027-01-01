@@ -168,6 +168,10 @@ class Planer:
 
     async def _sichern(self) -> None:
         await self._store.async_save(self.alles())
+        self.melden()
+
+    def melden(self) -> None:
+        """Sagt allen verbundenen Geräten, dass sie neu lesen sollen."""
         for fn in list(self._zuhoerer):
             fn()
 

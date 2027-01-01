@@ -89,6 +89,7 @@ async def ws_lesen(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
             "kalender": _kalender_fuer(hass, user.id),
             "aufgaben": p.fuer(user.id),
             "notizen": p.notizen_fuer(user.id),
+            "bilder": hass.data[DOMAIN]["bilder"].fuer(user.id),
             "wochen": p.wochen.get(user.id, {}),
             "gemeinsam_kalender": p.allgemein.get("gemeinsam_kalender"),
             "wetter": p.allgemein.get("wetter"),
