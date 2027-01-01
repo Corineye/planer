@@ -44,7 +44,7 @@ def async_registrieren(hass: HomeAssistant) -> None:
     for befehl in (
         ws_lesen, ws_abonnieren, ws_speichern, ws_erledigen, ws_loeschen, ws_einstellung,
         ws_termine, ws_kalender_anzeige, ws_schicht_arten, ws_schicht_tage, ws_schicht_rotationen, ws_schicht_einstellung, ws_termin_anlegen, ws_termin_loeschen, ws_woche, ws_allgemein,
-        ws_einkauf, ws_einkauf_aktion, ws_notiz_speichern, ws_notiz_loeschen,
+        ws_einkauf, ws_einkauf_aktion, ws_notiz_speichern, ws_notiz_loeschen, ws_projekt_speichern, ws_projekt_loeschen,
         ws_ansicht, ws_sicherungen, ws_sichern, ws_wiederherstellen,
     ):
         websocket_api.async_register_command(hass, befehl)
@@ -89,6 +89,7 @@ async def ws_lesen(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
             "kalender": _kalender_fuer(hass, user.id),
             "aufgaben": p.fuer(user.id),
             "notizen": p.notizen_fuer(user.id),
+            "projekte": p.projekte_fuer(user.id),
             "bilder": hass.data[DOMAIN]["bilder"].fuer(user.id),
             "wochen": p.wochen.get(user.id, {}),
             "gemeinsam_kalender": p.allgemein.get("gemeinsam_kalender"),
@@ -447,3 +448,27 @@ async def ws_wiederherstellen(hass: HomeAssistant, connection: websocket_api.Act
         _fehler(connection, msg["id"], err)
         return
     connection.send_result(msg["id"], {"ok": True, "liste": await _sicherung(hass).liste()})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/projekt_speichern", vol.Required("projekt"): dict})
+@websocket_api.async_response
+async def ws_projekt_speichern(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        p = await _planer(hass).projekt_speichern(msg["projekt"], connection.user.id)
+    except (ValueError, KeyError, PermissionError) as err:
+        _fehler(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], p)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/projekt_loeschen", vol.Required("projekt_id"): ID, vol.Optional("schritte", default=False): bool}
+)
+@websocket_api.async_response
+async def ws_projekt_loeschen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        await _planer(hass).projekt_loeschen(msg["projekt_id"], msg["schritte"], connection.user.id)
+    except PermissionError as err:
+        _fehler(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"ok": True})

@@ -374,6 +374,18 @@ header nav.tabs button{padding:0 var(--s3)}
 @container (min-width:990px){header nav.tabs .zahl:not(.null){display:inline}}
 @container (max-width:700px){header nav.tabs{max-width:100%}header nav.tabs button{padding:0 var(--s2);gap:4px;flex:1 1 auto;justify-content:center;min-width:0}header nav.tabs .zahl{display:none}}
 .schmal header{padding-top:var(--s1)}
+.praster{list-style:none;margin:var(--s4) 0 0;padding:0;display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.praster li{min-width:0;display:grid}
+.pkarte{width:100%;text-align:left;border:0;cursor:pointer;color:var(--fg);background:var(--card);box-shadow:var(--karte-schatten);border-radius:20px;padding:var(--s4);display:grid;gap:var(--s2);align-content:start;font:inherit}
+.pkarte:active{transform:scale(.98)}
+.pkopf{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.pkopf .pname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-kopf);font-weight:700}
+.pbalken{display:block;height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+.pbalken>span{display:block;height:100%;border-radius:4px;background:var(--b)}
+.pseite{display:grid;gap:var(--s4);justify-items:stretch}
+.pseite>.knopf.text{justify-self:start}
+.pseite .ptitel{color:var(--fg);font-size:var(--t-titel);overflow-wrap:anywhere}
+.pnotiz{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:var(--t-sub)}
 .tagraster{display:grid;gap:var(--s4);width:100%;min-width:0;grid-template-columns:minmax(0,1fr);align-items:stretch}
 @container (min-width:720px){.tagraster{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:1120px){.tagraster{grid-template-columns:repeat(6,minmax(0,1fr))}.tagraster>.tkarte{grid-column:span 2}.tagraster>.tkarte:nth-child(-n+2 of .tkarte){grid-column:span 3}}
@@ -1321,6 +1333,7 @@ const HAKEN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7
 const PERSON_FARBEN = ["#0064c8", "#c23d00", "#1d7a36", "#b0007a", "#5b5bd6"];
 const PERSON_GEMEINSAM = "#8040a6";
 const ICON = {
+  projekte: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8a2.5 2.5 0 0 1 2.5-2.5h3.4l2 2.3H18A2.5 2.5 0 0 1 20.5 10.3V16.5A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M9 13.4l2.1 2.1 4-4"/></svg>`,
   runter: `<svg class="pfeil-runter" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`,
   kopie: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>`,
   stift: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>`,
@@ -1363,6 +1376,7 @@ const ICON = {
 // „| a | b |“ Tabellenzeile, **fett**. Die erste Zeile ist der Titel.
 // „🖼 Bild · 0123456789ab“ und „✏️ Zeichnung · …“ nennen ein Bild aus der Kalender-App; die Datei kommt über /api/planer/bild.
 const NOTIZ_BILD = /^(🖼\ufe0f? Bild|✏\ufe0f? Zeichnung)(?: \(nur in der App\))? · ([0-9a-f]{12})\s*$/u;
+const PROJEKT_STATUS = [["aktiv", "Aktiv"], ["pausiert", "Pausiert"], ["fertig", "Fertig"]];
 const NOTIZ_FARBEN = [["Rot", "#ff3b30"], ["Orange", "#ff9500"], ["Gelb", "#ffcc00"], ["Grün", "#34c759"], ["Türkis", "#00c7be"], ["Blau", "#007aff"], ["Lila", "#af52de"], ["Grau", "#8e8e93"]];
 function notizZeileLesen(z) {
   z = String(z ?? "");
@@ -1637,20 +1651,24 @@ class PlanerPanel extends HTMLElement {
     const alle = this._sichtbar();
     const offen = alle.filter((a) => a.status === "offen");
     const zaehler = {
-      heute: offen.filter((a) => !a.datum || a.datum <= h).length,
+      heute: offen.filter((a) => (a.datum ? a.datum <= h : !this._projektVon(a))).length,
       eingang: offen.length,
       woche: offen.filter((a) => a.datum && a.datum >= iso(montag(new Date())) && a.datum <= iso(plusTage(montag(new Date()), 6))).length,
       notizen: this._notizenSichtbar().length,
+      projekte: this._projekteSichtbar().filter((p) => p.status === "aktiv").length,
       einkauf: (this._eArtikel && this._eArtikel.liste === this._eListeId() ? this._eArtikel.items.filter((x) => !x.erledigt).length : 0),
     };
     const tabs = [["heute", "Heute"], ["woche", "Kalender"]];
-    tabs.push(["notizen", "Notizen"]);
+    tabs.push(["projekte", "Projekte"], ["notizen", "Notizen"]);
     if (this._ansicht === "eingang" || this._ansicht === "demnaechst") this._ansicht = "heute";
     if ((d.einkauf_listen || []).length) tabs.push(["einkauf", "Einkauf"]);
     if (this._ansicht === "einkauf" && !(d.einkauf_listen || []).length) this._ansicht = "heute";
     const heuteD = new Date();
     const einkauf = this._ansicht === "einkauf";
     const notizen = this._ansicht === "notizen";
+    const projekte = this._ansicht === "projekte";
+    const projekt = projekte ? this._projekt() : null;
+    const neuName = einkauf ? "Artikel" : notizen ? "Notiz" : projekt ? "Schritt" : projekte ? "Projekt" : "Aufgabe";
     const tabName = (tabs.find(([k]) => k === this._ansicht) || tabs[0])[1];
     const pillen = this._pillenHtml();
     const eListen = d.einkauf_listen || [];
@@ -1660,7 +1678,7 @@ class PlanerPanel extends HTMLElement {
 
     // Am Desktop sitzen die Reiter in der Kopfzeile, am Handy unten als Leiste
     const tabsHtml = `<nav class="tabs" aria-label="Ansichten">
-        ${tabs.map(([k, t]) => `<button type="button" data-ansicht="${k}" data-fokus="t-${k}" ${this._ansicht === k ? 'aria-current="page"' : ""}>${(k === "eingang" ? ICON.aufgaben : ICON[k]) || ""}<span>${t}</span><span class="zahl ${!zaehler[k] ? "null" : ""}" aria-label="${zaehler[k]} ${k === "notizen" ? (zaehler[k] === 1 ? "Notiz" : "Notizen") : "offen"}">${zaehler[k]}</span></button>`).join("")}
+        ${tabs.map(([k, t]) => `<button type="button" data-ansicht="${k}" data-fokus="t-${k}" ${this._ansicht === k ? 'aria-current="page"' : ""}>${(k === "eingang" ? ICON.aufgaben : ICON[k]) || ""}<span>${t}</span><span class="zahl ${!zaehler[k] ? "null" : ""}" aria-label="${zaehler[k]} ${k === "notizen" ? (zaehler[k] === 1 ? "Notiz" : "Notizen") : k === "projekte" ? "aktiv" : "offen"}">${zaehler[k]}</span></button>`).join("")}
       </nav>`;
     this._gerust(schmal);
     const neueAnsicht = this._zuletzt !== this._ansicht || (this._ansicht === "woche" && this._zuletztKal !== this._kalAnsicht);
@@ -1684,15 +1702,15 @@ class PlanerPanel extends HTMLElement {
       ${pillen}
 
       <form class="schnell" id="schnellform" autocomplete="off" ${eingabeSichtbar ? "" : "hidden"}>
-        <label class="sr" for="schnell">${einkauf ? "Neuer Artikel" : notizen ? "Neue Notiz" : "Neue Aufgabe"}</label>
+        <label class="sr" for="schnell">${einkauf ? "Neuer Artikel" : notizen ? "Neue Notiz" : projekt ? "Neuer Schritt" : projekte ? "Neues Projekt" : "Neue Aufgabe"}</label>
         <div class="eingabe">
-          <input id="schnell" data-fokus="schnell" placeholder="${einkauf ? "Artikel, z. B. Milch, 2 Liter" : notizen ? "Neue Notiz, z. B. Ideen fürs Wochenende" : schmal ? "Neue Aufgabe" : "Neue Aufgabe, z. B. morgen 15 Uhr !1 Filament bestellen #werkstatt"}" aria-describedby="vorschau tipp" enterkeyhint="done">
-          <button class="knopf primaer" type="submit" aria-label="${einkauf ? "Artikel hinzufügen" : notizen ? "Notiz hinzufügen" : "Aufgabe hinzufügen"}">${ICON.plus}${schmal ? "" : "Hinzufügen"}</button>
-          ${schmal || notizen ? "" : `<button class="knopf" type="button" data-aktion="erweitert" title="Aufgabe mit allen Einstellungen anlegen">${ICON.regler}Erweitert</button>
+          <input id="schnell" data-fokus="schnell" placeholder="${einkauf ? "Artikel, z. B. Milch, 2 Liter" : notizen ? "Neue Notiz, z. B. Ideen fürs Wochenende" : projekt ? "Neuer Schritt, z. B. Samstag Wände streichen" : projekte ? "Neues Projekt, z. B. Bad renovieren" : schmal ? "Neue Aufgabe" : "Neue Aufgabe, z. B. morgen 15 Uhr !1 Filament bestellen #werkstatt"}" aria-describedby="vorschau tipp" enterkeyhint="done">
+          <button class="knopf primaer" type="submit" aria-label="${neuName} hinzufügen">${ICON.plus}${schmal ? "" : "Hinzufügen"}</button>
+          ${schmal || notizen || projekte ? "" : `<button class="knopf" type="button" data-aktion="erweitert" title="Aufgabe mit allen Einstellungen anlegen">${ICON.regler}Erweitert</button>
           ${kannTermin ? `<button class="knopf" type="button" data-aktion="termin" title="Termin in den Kalender eintragen">${ICON.termin}Termin</button>` : ""}`}
         </div>
         ${schmal ? `<div class="zusatz">
-          ${notizen ? "" : `<button class="knopf text" type="button" data-aktion="erweitert">${ICON.regler}Erweitert</button>
+          ${notizen || projekte ? "" : `<button class="knopf text" type="button" data-aktion="erweitert">${ICON.regler}Erweitert</button>
           ${kannTermin ? `<button class="knopf text" type="button" data-aktion="termin">${ICON.termin}Termin</button>` : ""}`}
           <button class="rund" type="button" data-aktion="eingabe-zu" aria-label="Eingabe schließen" title="Schließen" style="margin-left:auto;box-shadow:none">${ICON.zu}</button>
         </div>` : ""}
@@ -1704,7 +1722,7 @@ class PlanerPanel extends HTMLElement {
 
       <main id="inhalt">${this._ansichtHtml(alle, offen)}</main>
     </div>
-    ${schmal && !this._eingabeOffen && !(this._ansicht === "woche" && this._kalAnsicht === "schichten") ? `<button type="button" class="fab" data-aktion="neu" data-fokus="fab" aria-label="${einkauf ? "Artikel hinzufügen" : notizen ? "Neue Notiz" : "Neue Aufgabe"}">${ICON.plus}</button>` : ""}`;
+    ${schmal && !this._eingabeOffen && !(this._ansicht === "woche" && this._kalAnsicht === "schichten") ? `<button type="button" class="fab" data-aktion="neu" data-fokus="fab" aria-label="${neuName} hinzufügen">${ICON.plus}</button>` : ""}`;
     if (neueAnsicht) this._app.querySelector("main")?.classList.add("einblenden");
 
     const s = root.getElementById("schnell");
@@ -1941,6 +1959,9 @@ class PlanerPanel extends HTMLElement {
     } else if (v === "woche") {
       const kal = d.kalender || [];
       e = [kal.length ? { text: `Kalender auswählen (${kal.filter((k) => k.angezeigt !== false).length}/${kal.length})`, icon: ICON.woche, aktion: () => this._kalenderWahl() } : null, termin];
+    } else if (v === "projekte") {
+      const p = this._projekt();
+      if (p) e = this._projektEintraege(p, anker, zurueck);
     } else if (v === "notizen") e = [{ text: "Neue Notiz", icon: ICON.plus, aktion: () => this._aktion("neu") }];
     else if (v === "einkauf") {
       const listen = d.einkauf_listen || [];
@@ -1974,7 +1995,8 @@ class PlanerPanel extends HTMLElement {
   _aufgabeKopie(a) {
     return { titel: a.titel, datum: a.datum || null, uhrzeit: a.uhrzeit || null, dauer: a.dauer || null, person: a.person, top: a.top || null,
       bereich: a.bereich || "", tags: a.tags || [], notiz: a.notiz || "", wiederholung: a.wiederholung || null, erinnerungen: a.erinnerungen ?? null,
-      teilaufgaben: (a.teilaufgaben || []).map((t) => ({ id: "", text: t.text, erledigt: t.erledigt })) };
+      teilaufgaben: (a.teilaufgaben || []).map((t) => ({ id: "", text: t.text, erledigt: t.erledigt })),
+      ...(a.projekt ? { projekt: a.projekt, abschnitt: a.abschnitt || "", reihenfolge: a.reihenfolge } : {}) };
   }
   async _aufgabeAendern(a, felder, text) {
     const vorher = {};
@@ -2037,9 +2059,21 @@ class PlanerPanel extends HTMLElement {
         aktion: () => this._aufgabeAendern(a, { top: r }, `${a.titel}: Top ${r}`) })),
       { text: "Keiner", radio: true, aktiv: !a.top, aktion: () => this._aufgabeAendern(a, { top: null }, `${a.titel}: nicht mehr in den Top 3`) },
     ], o(i, "Top 3"));
+    const projektM = (i) => {
+      const p = this._projektVon(a);
+      const setzen = (ziel, abschnitt) => this._aufgabeAendern(a, { projekt: ziel?.id || null, abschnitt: abschnitt || "" }, ziel ? `${a.titel}: Projekt ${ziel.name}` : `${a.titel}: kein Projekt`);
+      this._menue(anker, [zurueck, "-",
+        ...this._projekteSichtbar(true).filter((x) => x.status !== "fertig" || x.id === p?.id).map((x) => ({ text: x.name, icon: punktIcon(this._projektFarbe(x)), radio: true, aktiv: p?.id === x.id, aktion: () => setzen(x) })),
+        { text: "Kein Projekt", radio: true, aktiv: !p, aktion: () => setzen(null) },
+        ...(p && (p.abschnitte || []).length ? [{ kopf: "Abschnitt" },
+          ...p.abschnitte.map((x) => ({ text: x.name, radio: true, aktiv: a.abschnitt === x.id, aktion: () => setzen(p, x.id) })),
+          { text: "Ohne Abschnitt", radio: true, aktiv: !a.abschnitt, aktion: () => setzen(p) }] : []),
+      ], o(i, "Projekt"));
+    };
     const haupt = (i) => this._menue(anker, [
       fertig ? null : { text: "Verschieben", icon: ICON.pfeil, untermenue: true, aktion: verschiebenM },
       { text: a.bereich ? `Bereich: ${gross(a.bereich)}` : "Bereich", icon: a.bereich ? punktIcon(bereichFarbe(a.bereich, d.farben)) : ICON.filter, untermenue: true, aktion: bereichM },
+      (d.projekte || []).length ? { text: this._projektVon(a) ? `Projekt: ${this._projektVon(a).name}` : "Projekt", icon: ICON.projekte, untermenue: true, aktion: projektM } : null,
       { text: `Für: ${this._name(a.person)}`, icon: this._avatar(a.person), untermenue: true, aktion: fuerM },
       fertig ? null : { text: a.top ? `Top 3: Rang ${a.top}` : "Top 3", icon: `<span class="rang klein">${a.top || "3"}</span>`, untermenue: true, aktion: topM },
       "-",
@@ -2226,6 +2260,7 @@ class PlanerPanel extends HTMLElement {
     const h = this._tag;
     if (this._ansicht === "einkauf") return this._einkaufHtml();
     if (this._ansicht === "notizen") return this._notizenHtml();
+    if (this._ansicht === "projekte") return this._projekteHtml();
     if (this._ansicht === "woche") return this._kalAnsicht === "monat" ? this._monatHtml(this._kalenderAufgaben()) : this._kalAnsicht === "schichten" ? this._schichtHtml() : this._wocheHtml(this._kalenderAufgaben());
     return this._heuteHtml(alle, offen);
   }
@@ -2242,7 +2277,7 @@ class PlanerPanel extends HTMLElement {
     const ueber = this._listeSort(offen.filter((a) => a.datum && a.datum < h));
     const heuteOffen = offen.filter((a) => a.datum === h);
     const top = heuteOffen.filter((a) => a.top).sort((a, b) => a.top - b.top);
-    const ohne = sort(offen.filter((a) => !a.datum));
+    const ohne = sort(offen.filter((a) => !a.datum && !this._projektVon(a)));
     const fertig = alle.filter((a) => a.status === "erledigt" && (a.erledigt_am || "").slice(0, 10) === h);
     const wiederHeute = alle.filter((a) => a.wiederholung && (a.verlauf || []).includes(h) && a.status === "offen");
     const naechste = ueber[0] || this._sortiert(heuteOffen.filter((a) => a.uhrzeit && a.uhrzeit >= hhmm(jetztMin)))[0] || top[0] || this._sortiert(heuteOffen)[0] || ohne[0];
@@ -3365,7 +3400,7 @@ class PlanerPanel extends HTMLElement {
     const aufg = (tag) => this._sortiert(alle.filter((a) => a.datum === tag && (a.status === "offen" || (a.erledigt_am || "").slice(0, 10) === tag)));
     const d0 = ausIso(tage[0]), d7 = ausIso(tage[tage.length - 1]);
     const spanne = `${d0.getDate()}. ${d0.getMonth() !== d7.getMonth() ? MONATE[d0.getMonth()] + " " : ""}– ${d7.getDate()}. ${MONATE[d7.getMonth()]}`;
-    const eingang = this._sortiert(alle.filter((a) => a.status === "offen" && !a.datum));
+    const eingang = this._sortiert(alle.filter((a) => a.status === "offen" && !a.datum && !this._projektVon(a)));
     return `<section class="gruppe" aria-labelledby="w-titel">
       ${this._narrow ? this._kalenderUmschalter() : ""}
       <div class="wkopf"><h2 id="w-titel">${this._narrow ? `<span class="wmon">${esc(d0.getMonth() !== d7.getMonth() ? `${MONATE[d0.getMonth()].slice(0, 3)}/${MONATE[d7.getMonth()].slice(0, 3)}` : MONATE[d7.getMonth()].slice(0, 3))}</span><span class="zahl">KW ${+k.slice(6)}</span><span class="sr">${esc(spanne)}</span>` : `${esc(spanne)}<span class="zahl">KW ${+k.slice(6)}</span>`}</h2>${this._narrow ? "" : this._kalenderUmschalter(true)}${this._kalNavi("woche", "Heute", drei ? iso(start) === heute() : iso(start) === iso(montag(new Date())), drei ? "Tage wechseln" : "Woche wechseln")}</div>
@@ -3944,6 +3979,155 @@ class PlanerPanel extends HTMLElement {
     </button></li>`;
   }
 
+  // ---------- Projekte: Schritte sind normale Aufgaben mit dem Feld „projekt“ ----------
+  _projektVon(a) { return a.projekt ? (this._daten.projekte || []).find((p) => p.id === a.projekt) || null : null; }
+  _projekt() { return (this._daten?.projekte || []).find((p) => p.id === this._projektId) || null; }
+  _projektFarbe(p) { return p.farbe || bereichFarbe(p.bereich || p.name.toLowerCase(), this._daten.farben); }
+  _projektSchritte(p) { return this._daten.aufgaben.filter((a) => a.projekt === p.id).sort((a, b) => (a.reihenfolge || 0) - (b.reihenfolge || 0)); }
+  _projekteSichtbar(alle = false) {
+    const d = this._daten, f = this._filter;
+    return (d.projekte || []).filter((p) => alle || f === "alle" || p.person === GEMEINSAM || p.person === (f === "ich" ? d.ich : f))
+      .sort((a, b) => (b.angeheftet ? 1 : 0) - (a.angeheftet ? 1 : 0) || (a.ziel || "9999").localeCompare(b.ziel || "9999") || a.name.localeCompare(b.name, "de"));
+  }
+  _projektStand(p, schritte) {
+    const n = schritte.filter((a) => a.status === "erledigt").length, g = schritte.length;
+    return { n, g, prozent: g ? Math.round((n / g) * 100) : 0, text: g ? `${n} von ${g} Schritten` : "Noch keine Schritte" };
+  }
+  _projektBalken(p, st) {
+    return `<span class="pbalken" style="--b:${this._projektFarbe(p)}" aria-hidden="true"><span style="width:${st.prozent}%"></span></span>`;
+  }
+  _projekteHtml() {
+    const p = this._projekt();
+    if (p) return this._projektHtml(p);
+    const alle = this._projekteSichtbar();
+    const wahl = this._projektStatus || "aktiv";
+    const liste = alle.filter((x) => x.status === wahl);
+    const seg = `<div class="seg" role="group" aria-label="Status">${PROJEKT_STATUS.map(([k, t]) => `<button type="button" data-pstatus="${k}" data-fokus="ps-${k}" aria-pressed="${k === wahl}">${t} ${alle.filter((x) => x.status === k).length || ""}</button>`).join("")}</div>`;
+    if (!liste.length) {
+      const leer = wahl === "aktiv" ? "Noch kein aktives Projekt. Gib oben einen Namen ein, zum Beispiel „Bad renovieren“. Vorlagen mit fertigen Schritten hat die Kalender-App." : wahl === "pausiert" ? "Kein Projekt pausiert." : "Noch kein Projekt fertig.";
+      return `${seg}<p class="leer" style="margin-top:var(--s4)">${this._narrow ? leer.replace("Gib oben einen Namen ein", "Tippe auf das Plus") : leer}</p>`;
+    }
+    return `${seg}<ul class="praster">${liste.map((x) => {
+      const schritte = this._projektSchritte(x), st = this._projektStand(x, schritte);
+      const naechster = schritte.find((a) => a.status === "offen");
+      return `<li><button type="button" class="pkarte" data-projekt="${x.id}" data-fokus="p-${x.id}">
+        <span class="pkopf"><span class="punkt" style="--b:${this._projektFarbe(x)}" aria-hidden="true"></span><span class="pname">${esc(x.name)}</span>${x.angeheftet ? '<span class="chip">Angeheftet</span>' : ""}${this._avatar(x.person, "klein")}</span>
+        ${this._projektBalken(x, st)}
+        <span class="unter">${st.text}${x.ziel ? ` · bis ${esc(datumText(x.ziel))}` : ""}</span>
+        ${naechster ? `<span class="unter">Als Nächstes: ${esc(naechster.titel)}</span>` : ""}
+      </button></li>`;
+    }).join("")}</ul>`;
+  }
+  _projektHtml(p) {
+    const schritte = this._projektSchritte(p), st = this._projektStand(p, schritte);
+    const abschnitte = [...(p.abschnitte || [])];
+    const ohne = schritte.filter((a) => !abschnitte.some((x) => x.id === a.abschnitt));
+    const gruppe = (x, liste) => {
+      const n = liste.filter((a) => a.status === "erledigt").length;
+      const ziel = this._projektAbschnitt === x.id && x.id;
+      return `<section class="gruppe" aria-labelledby="pa-${x.id || "ohne"}">
+        <div class="gkopf"><h2 id="pa-${x.id || "ohne"}">${esc(x.name)} <span class="zahl">${liste.length ? `${n} von ${liste.length}` : ""}</span></h2>
+          ${x.id ? `<button type="button" class="knopf klein" data-pabschnitt="${x.id}" data-fokus="pa-${x.id}" aria-pressed="${!!ziel}" aria-label="Neuen Schritt in ${esc(x.name)} eintragen">${ICON.plus}Schritt</button>` : ""}</div>
+        ${liste.length ? `<ul class="liste">${liste.map((a) => this._zeile(a)).join("")}</ul>` : '<p class="leer">Noch kein Schritt.</p>'}
+      </section>`;
+    };
+    const status = (PROJEKT_STATUS.find(([k]) => k === p.status) || PROJEKT_STATUS[0])[1];
+    const ziel = (p.abschnitte || []).find((x) => x.id === this._projektAbschnitt);
+    return `<div class="pseite">
+      <button type="button" class="knopf text" data-projekt="" data-fokus="p-zurueck">‹ Alle Projekte</button>
+      <div class="tkarte"><h2 class="ptitel"><span class="punkt" style="--b:${this._projektFarbe(p)}" aria-hidden="true"></span>${esc(p.name)}</h2>
+        ${this._projektBalken(p, st)}
+        <div class="meta"><span class="chip">${st.text}</span><span class="chip">${status}</span>${p.art ? `<span class="chip">${esc(p.art)}</span>` : ""}<span class="chip">${esc(this._name(p.person))}</span>${p.ziel ? `<span class="chip ${p.ziel < this._tag && p.status !== "fertig" ? "warn" : ""}">bis ${esc(datumText(p.ziel))}</span>` : ""}</div>
+        ${p.notiz ? `<p class="pnotiz">${esc(p.notiz)}</p>` : ""}
+      </div>
+      ${ziel ? `<p class="hinweis" role="status">Neue Schritte kommen in „${esc(ziel.name)}“.</p>` : ""}
+      ${ohne.length || !abschnitte.length ? gruppe({ id: "", name: abschnitte.length ? "Ohne Abschnitt" : "Schritte" }, ohne) : ""}
+      ${abschnitte.map((x) => gruppe(x, schritte.filter((a) => a.abschnitt === x.id))).join("")}
+    </div>`;
+  }
+  _projekteBinden() {
+    const app = this._app;
+    app.querySelectorAll("[data-pstatus]").forEach((b) => b.addEventListener("click", () => { this._projektStatus = b.dataset.pstatus; this._zeichnen(); }));
+    app.querySelectorAll("[data-projekt]").forEach((b) => b.addEventListener("click", () => {
+      const war = this._projektId;
+      this._projektId = b.dataset.projekt; this._projektAbschnitt = "";
+      this._zeichnen();
+      if (war && !this._projektId) this._app.querySelector(`[data-projekt="${CSS_escape(war)}"]`)?.focus();
+      else this._app.querySelector('[data-fokus="p-zurueck"]')?.focus();
+    }));
+    app.querySelectorAll("[data-pabschnitt]").forEach((b) => b.addEventListener("click", () => {
+      this._projektAbschnitt = b.dataset.pabschnitt;
+      this._eingabeOffen = true;
+      this._zeichnen();
+      this.shadowRoot.getElementById("schnell")?.focus();
+    }));
+  }
+  async _projektAendern(p, felder, text) {
+    const vorher = {};
+    for (const k of Object.keys(felder)) vorher[k] = p[k] ?? null;
+    // Beim Löschen eines Abschnitts verlieren seine Schritte die Zuordnung: fürs Rückgängigmachen merken
+    const weg = felder.abschnitte ? this._projektSchritte(p).filter((a) => a.abschnitt && !felder.abschnitte.some((x) => x.id === a.abschnitt)) : [];
+    try { await this._ws({ type: "planer/projekt_speichern", projekt: { id: p.id, ...felder } }); } catch (e) { return; }
+    this._sagen(text);
+    this._hinweis(text, async () => {
+      await this._ws({ type: "planer/projekt_speichern", projekt: { id: p.id, ...vorher } });
+      for (const a of weg) await this._ws({ type: "planer/speichern", aufgabe: { id: a.id, abschnitt: a.abschnitt } });
+    });
+    await this._lesen();
+  }
+  async _projektLoeschen(p, schritte) {
+    const alle = this._projektSchritte(p);
+    try { await this._ws({ type: "planer/projekt_loeschen", projekt_id: p.id, schritte }); } catch (e) { return; }
+    this._projektId = "";
+    this._sagen(`Gelöscht: ${p.name}`);
+    this._hinweis(`Gelöscht: ${p.name}`, async () => {
+      await this._ws({ type: "planer/projekt_speichern", projekt: p });
+      for (const a of alle) {
+        const aufgabe = schritte ? this._aufgabeKopie(a) : { id: a.id, projekt: p.id, abschnitt: a.abschnitt || "" };
+        const neu = await this._ws({ type: "planer/speichern", aufgabe });
+        if (schritte && a.status === "erledigt" && neu?.id) await this._ws({ type: "planer/erledigen", aufgabe_id: neu.id, erledigt: true });
+      }
+      this._projektId = p.id;
+    });
+    await this._lesen();
+  }
+  _projektEintraege(p, anker, zurueck) {
+    const d = this._daten;
+    const unter = (titel, eintraege) => (i) => this._menue(anker, [{ text: "Zurück", icon: "‹", aktion: zurueck }, "-", ...eintraege], { titel, tastatur: i?.tastatur });
+    const abschnitte = p.abschnitte || [];
+    return [
+      { text: "Umbenennen", icon: ICON.stift, untermenue: true, aktion: unter("Umbenennen", [{ eingabe: true, text: "Name des Projekts", wert: p.name, max: 100, aktion: (w) => this._projektAendern(p, { name: w }, `Umbenannt: ${w}`) }]) },
+      { text: `Status: ${(PROJEKT_STATUS.find(([k]) => k === p.status) || PROJEKT_STATUS[0])[1]}`, icon: ICON.haken, untermenue: true, aktion: unter("Status", PROJEKT_STATUS.map(([k, t]) => ({ text: t, radio: true, aktiv: p.status === k, aktion: () => this._projektAendern(p, { status: k }, `${p.name}: ${t}`) }))) },
+      { text: p.ziel ? `Ziel: ${datumText(p.ziel)}` : "Zieldatum …", icon: ICON.woche, aktion: () => this._projektZiel(p) },
+      { text: `Für: ${this._name(p.person)}`, icon: this._avatar(p.person), untermenue: true, aktion: unter("Für", [...d.personen.map((x) => x.id), GEMEINSAM].map((id) => ({ text: this._name(id), icon: this._avatar(id), radio: true, aktiv: p.person === id, aktion: () => this._projektAendern(p, { person: id }, `${p.name}: für ${this._name(id)}`) }))) },
+      { text: "Farbe", icon: `<span class="nz-punkt" style="--nf:${this._projektFarbe(p)}"></span>`, untermenue: true, aktion: unter("Farbe", NOTIZ_FARBEN.map(([n, f]) => ({ text: n, icon: `<span class="nz-punkt" style="--nf:${f}"></span>`, radio: true, aktiv: p.farbe === f, aktion: () => this._projektAendern(p, { farbe: f }, `${p.name}: ${n}`) }))) },
+      { text: "Abschnitte", icon: ICON.aufgaben, untermenue: true, aktion: unter("Abschnitte", [
+        ...abschnitte.map((x) => ({ text: `${x.name} entfernen`, icon: ICON.muell, aktion: () => this._projektAendern(p, { abschnitte: abschnitte.filter((y) => y.id !== x.id) }, `Abschnitt ${x.name} entfernt, seine Schritte bleiben`) })),
+        "-", { eingabe: true, text: "Neuer Abschnitt", max: 60, aktion: (w) => this._projektAendern(p, { abschnitte: [...abschnitte, { id: "", name: w }] }, `Abschnitt ${w} hinzugefügt`) },
+      ]) },
+      { text: "Angeheftet", aktiv: !!p.angeheftet, aktion: () => this._projektAendern(p, { angeheftet: !p.angeheftet }, p.angeheftet ? `${p.name} gelöst` : `${p.name} angeheftet`) },
+      "-",
+      { text: "Löschen", icon: ICON.muell, gefahr: true, untermenue: true, aktion: unter("Löschen", [
+        { text: "Nur das Projekt, Schritte behalten", gefahr: true, aktion: () => this._projektLoeschen(p, false) },
+        { text: "Projekt mit allen Schritten", gefahr: true, aktion: () => this._projektLoeschen(p, true) },
+      ]) },
+    ];
+  }
+  _projektZiel(p) {
+    const dlg = this.shadowRoot.getElementById("wahldlg");
+    dlg.innerHTML = `<form method="dialog" class="wahl-blatt">
+      <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}<button type="submit" class="knopf text l">Abbrechen</button><h2 id="wahl-titel">Zieldatum</h2><span class="r"></span></div>
+      <p class="hinweis">${esc(p.name)}</p>
+      <div class="wahlliste"><label class="wahlzeile datumwahl"><span>Datum wählen</span><input type="date" id="w-datum" value="${esc(p.ziel || "")}"></label>
+        <button type="button" class="wahlzeile" id="w-ohne">Ohne Zieldatum</button></div>
+    </form>`;
+    const fertig = (z) => { this._zu(dlg); this._projektAendern(p, { ziel: z }, z ? `${p.name}: bis ${datumText(z)}` : `${p.name}: ohne Zieldatum`); };
+    dlg.querySelector("#w-datum").addEventListener("change", (e) => { if (e.target.value) fertig(e.target.value); });
+    dlg.querySelector("#w-ohne").addEventListener("click", () => fertig(null));
+    this._wischZu(dlg);
+    dlg.showModal();
+  }
+
   _gruppe(titel, liste, leer = "", art = "", zusatz = "") {
     const id = `g-${titel.replace(/\W+/g, "-").toLowerCase()}`;
     const knopf = "";
@@ -3966,6 +4150,8 @@ class PlanerPanel extends HTMLElement {
     const farbe = bereichFarbe(a.bereich, this._daten.farben);
     // Kompakt: nur Datum/Uhrzeit und Bereich; alles Weitere im Detail beim Antippen
     if (a.bereich) meta.push(`<span class="chip" style="--b:${farbe}"><span class="punkt" aria-hidden="true"></span> ${esc(a.bereich)}</span>`);
+    const projekt = this._ansicht === "projekte" ? null : this._projektVon(a);
+    if (projekt) meta.push(`<span class="chip" style="--b:${this._projektFarbe(projekt)}"><span class="punkt" aria-hidden="true"></span> ${esc(projekt.name)}</span>`);
     const morgen = fertig || this._narrow ? "" : `<button type="button" class="knopf klein" data-aktion="morgen" data-id="${a.id}" data-fokus="m-${a.id}" aria-label="${esc(a.titel)} auf morgen verschieben">Morgen</button>`;
     const mehr = `<button type="button" class="mehr-knopf" data-zmenue="${a.id}" data-fokus="zm-${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen für ${esc(a.titel)}" title="Aktionen (Rechtsklick, lange drücken)">${ICON.mehr}</button>`;
     const wer = this._werZeigen(a.person);
@@ -3989,7 +4175,7 @@ class PlanerPanel extends HTMLElement {
     const s = root.getElementById("schnell");
     const v = root.getElementById("vorschau");
     if (!s || !v) return;
-    if (!s.value.trim() || this._ansicht === "einkauf" || this._ansicht === "notizen") { v.innerHTML = ""; return; }
+    if (!s.value.trim() || this._ansicht === "einkauf" || this._ansicht === "notizen" || (this._ansicht === "projekte" && !this._projekt())) { v.innerHTML = ""; return; }
     const p = parse(s.value, this._daten.personen);
     const teile = [];
     teile.push(`<span class="chip">${esc(p.datum === undefined || p.datum === null ? "Eingang" : datumText(p.datum))}</span>`);
@@ -4023,6 +4209,7 @@ class PlanerPanel extends HTMLElement {
     this._menueBinden();
     this._notizListeBinden(this._app);
     this._notizFilterBinden();
+    this._projekteBinden();
     this._einkaufBinden(root);
     this._app.querySelectorAll("[data-kal-ansicht]").forEach((b) => b.addEventListener("click", () => {
       this._kalAnsicht = b.dataset.kalAnsicht;
@@ -4167,8 +4354,30 @@ class PlanerPanel extends HTMLElement {
       this._notizOeffnen(neu, true);
       return;
     }
+    const projekt = this._ansicht === "projekte" ? this._projekt() : null;
+    if (this._ansicht === "projekte" && !projekt) {
+      const name = s.value.trim();
+      if (!name) { this._sagen("Bitte einen Namen eingeben."); return; }
+      const person = this._filter !== "ich" && this._filter !== "alle" ? this._filter : this._daten.ich;
+      let neu;
+      try { neu = await this._ws({ type: "planer/projekt_speichern", projekt: { name, person } }); } catch (err) { return; }
+      s.value = "";
+      this._projektId = neu.id;
+      await this._lesen();
+      this._sagen(`Projekt ${name} angelegt`);
+      return;
+    }
     const p = parse(s.value, this._daten.personen);
     if (!p.titel) { this._sagen("Bitte einen Titel eingeben."); return; }
+    if (projekt) {
+      const abschnitt = (projekt.abschnitte || []).some((x) => x.id === this._projektAbschnitt) ? this._projektAbschnitt : "";
+      try { await this._ws({ type: "planer/speichern", aufgabe: { bereich: projekt.bereich || "", ...p, datum: p.datum ?? null, person: p.person || projekt.person, projekt: projekt.id, abschnitt } }); } catch (err) { return; }
+      s.value = "";
+      this._sagen(`Schritt hinzugefügt: ${p.titel}`);
+      await this._lesen();
+      this.shadowRoot.getElementById("schnell")?.focus();
+      return;
+    }
     const aufgabe = { ...p, datum: p.datum ?? (this._ansicht === "eingang" ? null : this._ansicht === "heute" ? heute() : null) };
     if (p.datum === undefined && this._ansicht === "heute") aufgabe.datum = heute();
     if (!aufgabe.person) aufgabe.person = this._filter !== "ich" && this._filter !== "alle" ? this._filter : this._daten.ich;

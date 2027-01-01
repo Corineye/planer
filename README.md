@@ -94,6 +94,9 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
   gruppiert (Angeheftet, Heute, Gestern, …), am Handy nach links wischen zum Anheften/Löschen. Speichert automatisch.
 - **Bilder in Notizen** (v0.17): Fotos und Handzeichnungen aus der Kalender-App (ab 1.17) erscheinen im Planer in der Notiz.
   Zeichnen und Aufnehmen geht in der App, entfernen auch hier. Sehen kann ein Bild nur, wer auch die Notiz sieht.
+- **Projekte** (v0.18): eigener Reiter mit Fortschritt, Zieldatum und Abschnitten. Schritte sind normale Aufgaben: Mit Datum
+  stehen sie auch unter Heute und im Kalender, ohne Datum nur im Projekt. Vorhandene Aufgaben lassen sich über ⋯ › Projekt
+  zuordnen. Die Kalender-App (ab 1.21) zeigt dieselben Projekte und legt neue aus Vorlagen an.
 - **Schichtplan** (v0.9): Kalender › Schichten. Eigene Schichten anlegen (Name, Kürzel, Farbe, Zeiten, Pause), dann
   Tage per Stempel antippen. **Schichtrotation** (v0.16, wie in der Kalender-App): im Raster mit Wochenzeilen unten
   eine Schicht wählen und die Tage antippen, mehrere Rotationen mit Titel je Person (gespeichert im Planer). Dann
@@ -126,7 +129,7 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
 
 ## Daten
 
-Gespeichert in `.storage/planer.daten` (im HA-Backup enthalten), inklusive Notizen und Schichtplänen.
+Gespeichert in `.storage/planer.daten` (im HA-Backup enthalten), inklusive Notizen, Projekten und Schichtplänen.
 
 Bilder aus Notizen liegen als Dateien im Ordner `planer_bilder` der Konfiguration und sind damit ebenfalls im HA-Backup
 (nicht in den nächtlichen Planer-Sicherungen). Steht ein Bild 30 Tage in keiner Notiz mehr, wird es gelöscht.
