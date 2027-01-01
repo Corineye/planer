@@ -12,6 +12,16 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
 
 ## Was es gibt (v0.11.0)
 
+- **Aufbau wie in der Kalender-App** (v0.19): vier Reiter wie am Handy, mit denselben Farben und hell/dunkel nach Gerät.
+  Die folgenden älteren Einträge nennen zum Teil noch die früheren Reiter.
+  - **Kalender**: Monat, Woche, 3 Tage und Termine (die Tageskarten, vorher „Heute“).
+  - **Schichten**: eigener Reiter mit Umschalter Ich, Linda, Gemeinsam.
+  - **Planer**: Aufgaben, Einkauf, Notizen, Projekte. Die Aufgabenseite zeigt die nächsten sieben Tage mit Schicht, darunter Wichtig,
+    Listen (= Bereiche), Heute, Demnächst, Ohne Datum und Erledigt. Der Stern setzt den ersten freien Rang 1 bis 3
+    (höchstens drei pro Person und Tag) und bleibt beim Verschieben erhalten, wenn am neuen Tag einer frei ist.
+    Notizen hängen als Pinnwand mit Ordnern, Projekte haben Banner und Vorlagen mit fertigen Schritten.
+  - **Optionen**: die Einstellungen (nur für Administratoren).
+  - Gespeicherte Daten, Sicherungen und die Befehle für die Kalender-App sind unverändert.
 - **Heute** als Tageskarten für heute und die nächsten 14 Tage (Schichten oben, Termine und Aufgaben chronologisch). Überfälliges steht rot in der Heute-Karte, Aufgaben ohne Datum wandern unrot mit. Top 3 zuerst, „Heute erledigt“ darunter.
 - **Filter** oben rechts: Personenknopf (C/L/G/Alle) neben Lupe und ⋯; Bereich, Sortierung und Ausblenden im ⋯-Menü unter „Filter“.
 - **Kalender** kompakt (nur Uhrzeit und Titel, Details per Klick), Kalenderwoche im Kopf, Wochenraster am PC füllt die Fensterhöhe.
@@ -91,7 +101,7 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
   in der Spalte „Zeitleiste“ wählen, welche Kalender dort erscheinen.
 - **Aufgaben farbig** (v0.8.1): Aufgaben im Kalender sind in der Farbe ihres Bereichs hinterlegt (sonst blau) und haben einen kleinen Kreis.
 - **Notizen** (v0.9): eigener Tab wie Apple Notizen. Erste Zeile = Titel, Checklisten zum Abhaken, Liste nach Datum
-  gruppiert (Angeheftet, Heute, Gestern, …), am Handy nach links wischen zum Anheften/Löschen. Speichert automatisch.
+  gruppiert (Angeheftet, Heute, Gestern, …), (seit v0.19 Pinnwand) und zum Anheften/Löschen lange drücken oder ⋯. Speichert automatisch.
 - **Bilder in Notizen** (v0.17): Fotos und Handzeichnungen aus der Kalender-App (ab 1.17) erscheinen im Planer in der Notiz.
   Zeichnen und Aufnehmen geht in der App, entfernen auch hier. Sehen kann ein Bild nur, wer auch die Notiz sieht.
 - **Projekte** (v0.18): eigener Reiter mit Fortschritt, Zieldatum und Abschnitten. Schritte sind normale Aufgaben: Mit Datum
