@@ -43,7 +43,7 @@ def async_registrieren(hass: HomeAssistant) -> None:
         return
     for befehl in (
         ws_lesen, ws_abonnieren, ws_speichern, ws_erledigen, ws_loeschen, ws_einstellung,
-        ws_termine, ws_kalender_anzeige, ws_schicht_arten, ws_schicht_tage, ws_schicht_einstellung, ws_termin_anlegen, ws_termin_loeschen, ws_woche, ws_allgemein,
+        ws_termine, ws_kalender_anzeige, ws_schicht_arten, ws_schicht_tage, ws_schicht_rotationen, ws_schicht_einstellung, ws_termin_anlegen, ws_termin_loeschen, ws_woche, ws_allgemein,
         ws_einkauf, ws_einkauf_aktion, ws_notiz_speichern, ws_notiz_loeschen,
         ws_ansicht, ws_sicherungen, ws_sichern, ws_wiederherstellen,
     ):
@@ -211,6 +211,18 @@ async def ws_schicht_tage(hass: HomeAssistant, connection: websocket_api.ActiveC
     ergebnis = await _planer(hass).schicht_tage(msg["person"], msg["tage"])
     _schicht_abgleich(hass, msg["person"])
     connection.send_result(msg["id"], ergebnis)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/schicht_rotationen", vol.Required("person"): ID, vol.Required("rotationen"): [dict]}
+)
+@websocket_api.async_response
+async def ws_schicht_rotationen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Gespeicherte Schichtrotationen einer Person ersetzen (die Tage kommen über schicht_tage)."""
+    if not _darf_plan(hass, connection.user.id, msg["person"]):
+        connection.send_error(msg["id"], "unauthorized", "Kein Zugriff auf diesen Schichtplan")
+        return
+    connection.send_result(msg["id"], await _planer(hass).schicht_rotationen(msg["person"], msg["rotationen"]))
 
 
 def _schicht_abgleich(hass: HomeAssistant, person: str) -> None:

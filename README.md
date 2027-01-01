@@ -93,8 +93,11 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
 - **Notizen** (v0.9): eigener Tab wie Apple Notizen. Erste Zeile = Titel, Checklisten zum Abhaken, Liste nach Datum
   gruppiert (Angeheftet, Heute, Gestern, …), am Handy nach links wischen zum Anheften/Löschen. Speichert automatisch.
 - **Schichtplan** (v0.9): Kalender › Schichten. Eigene Schichten anlegen (Name, Kürzel, Farbe, Zeiten, Pause), dann
-  Tage per Stempel antippen. „Wiederholen“ trägt einen Rhythmus (z. B. `F F S S X X`) oder einen schon geplanten
-  Zeitraum fortlaufend ein. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
+  Tage per Stempel antippen. **Schichtrotation** (v0.16, wie in der Kalender-App): im Raster mit Wochenzeilen unten
+  eine Schicht wählen und die Tage antippen, mehrere Rotationen mit Titel je Person (gespeichert im Planer). Dann
+  „Tag 1 ist am“ und „Eintragen bis“ wählen (3/6/12 Monate), Vorschau prüfen und als einzelne Tage eintragen;
+  vorhandene Schichten bleiben, außer man schaltet „überschreiben“ ein. „Zeitraum wiederholen“ trägt einen schon
+  geplanten Zeitraum fortlaufend ein. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
   Schichten erscheinen in Zeitleiste, Woche, Monat und Tages-Pop-up und werden automatisch in den Kalender
   „<Vorname> Arbeit“ übertragen (oder einen anderen, unter „Kalender & Erinnerung“). Dort auch die Push-Erinnerung
   pro Person: am Vorabend zu einer Uhrzeit oder 30 Min. bis 3 Std. vor Schichtbeginn.
