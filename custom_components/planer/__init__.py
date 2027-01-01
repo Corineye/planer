@@ -23,6 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import DOMAIN, GEMEINSAM, PANEL_PFAD, URL_BASIS
 from .daten import Planer
 from .automatik import Automatik
+from .bilder import BildAnsicht, Bilder
 from .verknuepfung import Verknuepfungen
 from .erinnerung import Erinnerungen
 from .schichtkalender import Schichtkalender
@@ -61,6 +62,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await erinnerungen.async_start()
     daten["erinnerungen"] = erinnerungen
     daten["schichtkalender"] = Schichtkalender(hass, planer)
+    bilder = Bilder(hass, planer)
+    await bilder.async_start()
+    daten["bilder"] = bilder
     sicherung = Sicherung(hass, planer)
     await sicherung.async_start()
     daten["sicherung"] = sicherung
@@ -73,6 +77,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if not daten.get("pfad"):
         await hass.http.async_register_static_paths([StaticPathConfig(URL_BASIS, str(ORDNER), False)])
+        hass.http.register_view(BildAnsicht(hass))
         daten["pfad"] = True
     async_registrieren(hass)
 
@@ -122,6 +127,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         erinnerungen.async_stop()
     if sich := hass.data.get(DOMAIN, {}).pop("sicherung", None):
         sich.async_stop()
+    if bild := hass.data.get(DOMAIN, {}).pop("bilder", None):
+        bild.async_stop()
     if auto := hass.data.get(DOMAIN, {}).pop("automatik", None):
         auto.stoppen()
     if verkn := hass.data.get(DOMAIN, {}).pop("verknuepfungen", None):

@@ -1227,6 +1227,10 @@ dialog.nz-farbig .blatt-kopf{box-shadow:inset 0 -3px 0 var(--nf)}
 .nz-h2 textarea{font-size:18px;font-weight:650;line-height:1.35;padding-top:6px}
 .nz-mark{flex:none;min-width:22px;padding-top:5px;text-align:right;color:var(--muted);font-size:max(16px,var(--t-text));line-height:1.45;font-variant-numeric:tabular-nums}
 .nz[data-art="num"] .nz-mark{min-width:26px}
+.nz-bild{flex-direction:column;align-items:flex-start;gap:var(--s1);padding:var(--s2) 0}
+.nz-bild textarea{display:none}
+.nz-bild img{display:block;max-width:100%;max-height:420px;border-radius:14px;border:1px solid var(--line2);background:#fff}
+.nz-bild p{margin:0;padding:var(--s3) var(--s4);border-radius:14px;background:var(--fill);color:var(--muted);font-size:var(--t-fuss)}
 .nz-tab{flex-direction:column;align-items:stretch;gap:var(--s1);padding:var(--s2) 0}
 .nz-tab-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
 .nz-tabelle{border-collapse:collapse;min-width:100%;table-layout:fixed}
@@ -1357,6 +1361,8 @@ const ICON = {
 // Gespeichert wird reiner Text, damit Notizen überall lesbar bleiben:
 // „# “ Überschrift, „## “ Zwischenüberschrift, „• “ Aufzählung, „1. “ Nummerierung, „☐ “/„☑ “ Checkliste,
 // „| a | b |“ Tabellenzeile, **fett**. Die erste Zeile ist der Titel.
+// „🖼 Bild · 0123456789ab“ und „✏️ Zeichnung · …“ nennen ein Bild aus der Kalender-App; die Datei kommt über /api/planer/bild.
+const NOTIZ_BILD = /^(🖼\ufe0f? Bild|✏\ufe0f? Zeichnung)(?: \(nur in der App\))? · ([0-9a-f]{12})\s*$/u;
 const NOTIZ_FARBEN = [["Rot", "#ff3b30"], ["Orange", "#ff9500"], ["Gelb", "#ffcc00"], ["Grün", "#34c759"], ["Türkis", "#00c7be"], ["Blau", "#007aff"], ["Lila", "#af52de"], ["Grau", "#8e8e93"]];
 function notizZeileLesen(z) {
   z = String(z ?? "");
@@ -1368,7 +1374,34 @@ function notizZeileLesen(z) {
   m = /^([☐☑]) ?/.exec(z);
   if (m) return { art: "check", wert: z.slice(m[0].length), ok: m[1] === "☑" };
   if (z === "|" || z.startsWith("| ")) return { art: "table", wert: z };
+  m = NOTIZ_BILD.exec(z);
+  if (m) return { art: "bild", wert: z, id: m[2], zeichnung: m[1].endsWith("Zeichnung") };
   return { art: "text", wert: z };
+}
+// Foto und Striche übereinander als Bildadresse; die Farben kommen als ARGB-Zahl aus der App
+async function notizBildMalen(foto, zeichnung) {
+  const bild = foto ? await createImageBitmap(foto) : null;
+  const c = document.createElement("canvas");
+  c.width = bild ? bild.width : 1200;
+  c.height = bild ? bild.height : Math.max(1, Math.min(6000, Math.round(1200 * (zeichnung?.hoehe || 1))));
+  const x = c.getContext("2d");
+  if (bild) x.drawImage(bild, 0, 0); else { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); }
+  x.lineCap = x.lineJoin = "round";
+  const b = c.width;
+  for (const s of zeichnung?.striche || []) {
+    const f = s.f >>> 0, p = s.p.map((v) => (v / 10000) * b), n = p.length / 2;
+    x.strokeStyle = `rgba(${(f >> 16) & 255},${(f >> 8) & 255},${f & 255},${(f >>> 24) / 255})`;
+    x.lineWidth = s.d * b;
+    x.beginPath(); x.moveTo(p[0], p[1]);
+    if (n === 1) x.lineTo(p[0] + 0.1, p[1]);
+    for (let i = 1; i < n; i++) {
+      const a = p[i * 2], o = p[i * 2 + 1];
+      if (i === n - 1) x.lineTo(a, o); else x.quadraticCurveTo(a, o, (a + p[i * 2 + 2]) / 2, (o + p[i * 2 + 3]) / 2);
+    }
+    x.stroke();
+  }
+  const blob = await new Promise((ok, nein) => c.toBlob((r) => (r ? ok(r) : nein(new Error("Bild"))), "image/jpeg", 0.9));
+  return URL.createObjectURL(blob);
 }
 function notizZellen(z) {
   let s = z === "|" ? "" : z.slice(2);
@@ -1379,6 +1412,7 @@ const notizOhneFett = (s) => String(s || "").replace(/\*\*(.+?)\*\*/g, "$1");
 // Zeile als lesbarer Text für Vorschau und Suche (ohne Präfixe)
 function notizKlartext(z) {
   const p = notizZeileLesen(z);
+  if (p.art === "bild") return p.zeichnung ? "Zeichnung" : "Bild";
   return notizOhneFett(p.art === "table" ? notizZellen(z).map((c) => c.trim()).filter(Boolean).join(" · ") : p.wert).trim();
 }
 function notizTags(text) {
@@ -4796,6 +4830,25 @@ class PlanerPanel extends HTMLElement {
       return [n.titel, n.text, n.ordner, ...tags.map((t) => `#${t}`)].some((x) => String(x || "").toLowerCase().includes(w));
     });
   }
+  // Bild zu einer Nummer, je Fassung nur einmal geladen
+  async _notizBild(id) {
+    const da = this._daten?.bilder?.[id];
+    if (!da) throw new Error("fehlt");
+    this._nBilder ??= new Map();
+    const alt = this._nBilder.get(id);
+    if (alt && alt.v === da.v && alt.foto === da.foto) return alt.url;
+    const url = (async () => {
+      const hole = async (teil) => {
+        const r = await this._hass.fetchWithAuth(`/api/planer/bild/${id}/${teil}`);
+        if (!r.ok) throw new Error(`Bild ${r.status}`);
+        return r;
+      };
+      return notizBildMalen(da.foto ? await (await hole("foto")).blob() : null, da.v ? await (await hole("zeichnung")).json() : null);
+    })();
+    this._nBilder.set(id, { v: da.v, foto: da.foto, url });
+    url.catch(() => this._nBilder.delete(id));
+    return url;
+  }
   _notizZeile(n) {
     const d = this._daten;
     const fort = this._notizFortschritt(n);
@@ -4952,6 +5005,7 @@ class PlanerPanel extends HTMLElement {
     const wachsen = (ta) => { ta.style.height = "auto"; ta.style.height = `${ta.scrollHeight}px`; };
     const alleWachsen = () => liste.querySelectorAll("textarea").forEach(wachsen);
     const istTitel = (el) => el === liste.firstElementChild;
+    const istBlock = (el) => el.dataset.art === "table" || el.dataset.art === "bild"; // kein Textfeld zum Weiterschreiben
     const feldVon = (el) => (el.dataset.art === "table" ? (el._zelle && el.querySelector(`tr:nth-child(${el._zelle[0] + 1}) td:nth-child(${el._zelle[1] + 1}) input`)) || el.querySelector("input") : el.querySelector("textarea"));
     const artSetzen = (el, art, ok = false) => {
       const ta = el.querySelector("textarea");
@@ -4988,7 +5042,29 @@ class PlanerPanel extends HTMLElement {
       else artSetzen(el, art, ok);
       return el;
     };
-    const neueZeile = (z) => { const p = notizZeileLesen(z); return p.art === "table" ? tabelle([notizZellen(z)]) : textZeile(p.wert, p.art, p.ok); };
+    // Ein Bild ist ein Block: die Zeile bleibt unsichtbar erhalten, gezeigt wird das Bild
+    const bildZeile = (p) => {
+      const el = document.createElement("div");
+      el.className = "nz nz-bild"; el.dataset.art = "bild";
+      const ta = document.createElement("textarea"); ta.value = p.wert; ta.readOnly = true; ta.tabIndex = -1;
+      const name = p.zeichnung ? "Zeichnung" : "Bild";
+      const inhalt = document.createElement("div");
+      inhalt.innerHTML = `<p>${name} wird geladen…</p>`;
+      const weg = document.createElement("button");
+      weg.type = "button"; weg.className = "knopf klein"; weg.textContent = `${name} entfernen`;
+      weg.addEventListener("click", () => {
+        let nach = el.nextElementSibling;
+        if (!nach || istBlock(nach)) { nach = textZeile(""); el.after(nach); }
+        el.remove(); aktuell = nach; merken(true); fokus(nach, 0);
+        this._sagen(`${name} entfernt`);
+      });
+      el.append(ta, inhalt, weg);
+      this._notizBild(p.id).then((url) => {
+        inhalt.innerHTML = `<a href="${url}" target="_blank" rel="noopener" aria-label="${name} groß öffnen"><img src="${url}" alt="${name}"></a>`;
+      }).catch((err) => { inhalt.innerHTML = `<p>${err?.message === "fehlt" ? `${name} ist noch nicht vom Handy übertragen.` : `${name} konnte nicht geladen werden.`}</p>`; });
+      return el;
+    };
+    const neueZeile = (z) => { const p = notizZeileLesen(z); return p.art === "bild" ? bildZeile(p) : p.art === "table" ? tabelle([notizZellen(z)]) : textZeile(p.wert, p.art, p.ok); };
     // Zeilen zu Elementen; aufeinanderfolgende Tabellenzeilen werden eine Tabelle
     const bauen = (zeilen, ersteIstTitel) => {
       const raus = [];
@@ -5033,7 +5109,7 @@ class PlanerPanel extends HTMLElement {
           const vorher = el.previousElementSibling;
           let nach = el.nextElementSibling;
           el.remove();
-          if (!nach || nach.dataset.art === "table") { nach = textZeile(""); vorher.after(nach); }
+          if (!nach || istBlock(nach)) { nach = textZeile(""); vorher.after(nach); }
           aktuell = nach;
           fokus(nach, 0);
           this._sagen("Tabelle gelöscht");
@@ -5059,6 +5135,7 @@ class PlanerPanel extends HTMLElement {
         el._zelle = pos === 0 ? [0, 0] : [z.length - 1, (z[z.length - 1]?.querySelectorAll("input").length || 1) - 1];
         const i = feldVon(el); i?.focus(); return;
       }
+      if (el.dataset.art === "bild") { el.querySelector("a, button")?.focus(); return; }
       const ta = el.querySelector("textarea"); ta.focus({ preventScroll: false });
       const p = pos === undefined ? ta.value.length : Math.min(pos, ta.value.length);
       try { ta.setSelectionRange(p, p); } catch (err) { /* egal */ }
@@ -5248,7 +5325,7 @@ class PlanerPanel extends HTMLElement {
         else if (!titel) {
           e.preventDefault();
           const vorher = el.previousElementSibling;
-          if (vorher.dataset.art === "table") {
+          if (istBlock(vorher)) {
             if (!ta.value) { el.remove(); if (!vorher.nextElementSibling) vorher.after(textZeile("")); merken(true); }
             fokus(vorher);
             return;
@@ -5267,9 +5344,9 @@ class PlanerPanel extends HTMLElement {
       let el = aktuell && liste.contains(aktuell) ? aktuell : liste.lastElementChild;
       if (istTitel(el)) {
         const nach = el.nextElementSibling;
-        if (nach && nach.dataset.art !== "table") el = nach;
+        if (nach && !istBlock(nach)) el = nach;
         else { const z = textZeile(""); el.after(z); el = z; }
-      } else if (el.dataset.art === "table") { const z = textZeile(""); el.after(z); el = z; }
+      } else if (istBlock(el)) { const z = textZeile(""); el.after(z); el = z; }
       return el;
     };
     const formatSetzen = (art) => {
@@ -5300,10 +5377,10 @@ class PlanerPanel extends HTMLElement {
     const tabelleEinfuegen = () => {
       let el = aktuell && liste.contains(aktuell) ? aktuell : liste.lastElementChild;
       const t = tabelle([["", ""], ["", ""]]);
-      if (!istTitel(el) && el.dataset.art !== "table" && !el.querySelector("textarea").value.trim()) el.replaceWith(t);
+      if (!istTitel(el) && !istBlock(el) && !el.querySelector("textarea").value.trim()) el.replaceWith(t);
       else el.after(t);
       const nach = t.nextElementSibling;
-      if (!nach || nach.dataset.art === "table") t.after(textZeile(""));
+      if (!nach || istBlock(nach)) t.after(textZeile(""));
       aktuell = t;
       nummern(); fokus(t, 0); merken(true);
       this._sagen("Tabelle mit 2 Spalten und 2 Zeilen eingefügt");
