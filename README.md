@@ -97,7 +97,11 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
   eine Schicht wählen und die Tage antippen, mehrere Rotationen mit Titel je Person (gespeichert im Planer). Dann
   „Tag 1 ist am“ und „Eintragen bis“ wählen (3/6/12 Monate), Vorschau prüfen und als einzelne Tage eintragen;
   vorhandene Schichten bleiben, außer man schaltet „überschreiben“ ein. „Zeitraum wiederholen“ trägt einen schon
-  geplanten Zeitraum fortlaufend ein. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
+  geplanten Zeitraum fortlaufend ein.
+- **Schicht-Karte fürs Dashboard** (v0.16, wie das Schichten-Widget der Kalender-App): Dashboard bearbeiten ›
+  Karte hinzufügen › „Planer: Schichten“ (`type: custom:planer-schicht-card`). `groesse: klein` (heute und morgen),
+  `woche` (die nächsten 7 Tage) oder `gross` (`wochen: 2–6` ab dieser Woche, die Schichten der anderen Person als
+  Streifen darunter), optional `titel`. Antippen öffnet den Planer. Wird von der Integration automatisch geladen. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
   Schichten erscheinen in Zeitleiste, Woche, Monat und Tages-Pop-up und werden automatisch in den Kalender
   „<Vorname> Arbeit“ übertragen (oder einen anderen, unter „Kalender & Erinnerung“). Dort auch die Push-Erinnerung
   pro Person: am Vorabend zu einer Uhrzeit oder 30 Min. bis 3 Std. vor Schichtbeginn.

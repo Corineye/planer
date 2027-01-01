@@ -107,12 +107,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=False,
         config={"version": version},
     )
+    # Schicht-Karte fürs Dashboard (custom:planer-schicht-card) auf jeder Seite laden
+    frontend.add_extra_js_url(hass, f"{URL_BASIS}/planer-karte.js?v={version}")
+    hass.data[DOMAIN]["karte_url"] = f"{URL_BASIS}/planer-karte.js?v={version}"
     await hass.config_entries.async_forward_entry_setups(entry, PLATTFORMEN)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.async_remove_panel(hass, PANEL_PFAD, warn_if_unknown=False)
+    if url := hass.data.get(DOMAIN, {}).pop("karte_url", None):
+        frontend.remove_extra_js_url(hass, url)
     if erinnerungen := hass.data.get(DOMAIN, {}).pop("erinnerungen", None):
         erinnerungen.async_stop()
     if sich := hass.data.get(DOMAIN, {}).pop("sicherung", None):
