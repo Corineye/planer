@@ -14,6 +14,23 @@ const ausIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new D
 const plusTage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const wt = (d) => (d.getDay() + 6) % 7; // 0 = Montag
 const heute = () => iso(new Date());
+// Schichtrotation: Hilfen für Tage und Monate (wie java.time in der Kalender-App)
+const tageZwischen = (a, b) => Math.round((ausIso(b) - ausIso(a)) / 864e5);
+const plusMonate = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); x.setDate(Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
+const rotTageText = (n) => (n === 1 ? "1 Tag" : `${n} Tage`);
+const rotDatum = (s) => ausIso(s).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+// Vorschlag für Tag 1: im Takt weiter nach dem letzten Mal, sonst heute, bei ganzen Wochen der nächste Montag
+function rotStartVorschlag(r, heuteIso) {
+  const L = r.folge.length;
+  if (!L) return heuteIso;
+  if (r.von && r.bis) {
+    const nach = iso(plusTage(ausIso(r.bis), 1));
+    const runden = Math.floor(tageZwischen(r.von, nach > heuteIso ? nach : heuteIso) / L);
+    return iso(plusTage(ausIso(r.von), runden * L));
+  }
+  if (L % 7 === 0) { const h = ausIso(heuteIso); return iso(plusTage(h, (7 - wt(h)) % 7)); }
+  return heuteIso;
+}
 const montag = (d) => plusTage(d, -wt(d));
 function kw(d) {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - wt(d));
@@ -1031,6 +1048,29 @@ dialog:has(.stat-raster.zwei){width:min(820px,calc(100vw - 32px))}
 .rh-info{flex-basis:100%;color:var(--muted);font-size:var(--t-klein)}
 .rh-tag small{font-size:10px;color:var(--muted)}
 .rh-tag b{color:var(--k,var(--muted))}
+.rota-knopf{justify-self:start;margin-top:var(--s2)}
+.rota-knopf svg{width:16px;height:16px}
+.rota-unter{display:block;font-size:var(--t-fuss);font-weight:500;color:var(--muted)}
+.rota-raster{border-radius:var(--r-karte);background:var(--card);overflow:hidden}
+.rota-woche{display:grid;grid-template-columns:24px repeat(7,minmax(0,1fr));align-items:center;padding-right:6px}
+.rota-woche+.rota-woche{border-top:1px solid var(--line)}
+.rota-nr{font-size:12px;font-weight:600;color:var(--muted);text-align:center}
+.rota-feld{display:grid;place-items:center;height:52px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rota-feld span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--muted) 50%,transparent);color:var(--muted);font-weight:800;font-size:14px;transition:transform .15s ease-out}
+.rota-feld:active span{transform:scale(.9)}
+.rota-feld.belegt span{box-shadow:none;background:var(--fill)}
+.rota-feld.art span{background:var(--k);color:oklch(from var(--k) calc((0.72 - l) * 1000) 0 0)}
+.rota-stempel{position:sticky;bottom:0;z-index:2;padding:var(--s2);border-radius:var(--r-voll);background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.rota-frage{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border-radius:var(--r-karte);background:var(--card)}
+.rota-knoepfe{display:flex;gap:var(--s2);flex-wrap:wrap;justify-content:flex-end}
+.rota-pillen{display:flex;gap:var(--s2);flex-wrap:wrap;padding:var(--s2) var(--s4) var(--s3)}
+.rota-pillen .knopf[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--accent);border-color:transparent}
+.rota-abschnitt{margin:0;padding:0 var(--s4);font-size:var(--t-fuss);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.rota-vorschau{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:var(--s3)}
+.rota-vorschau .rh-tag{min-width:0;padding:4px 2px}
+.rota-luecke{margin:0;padding:var(--s4);color:var(--red)}
+.rota-warn{color:var(--red)!important}
+.rota-los{min-height:50px}
 /* ---------- Notizen ---------- */
 .notiz-hinweis{margin:0 0 var(--s1)}
 .notiz-pin{flex:none;color:var(--accent);display:inline-grid;place-items:center}
@@ -1858,7 +1898,8 @@ class PlanerPanel extends HTMLElement {
     else if (v === "woche" && this._kalAnsicht === "schichten") {
       const aus = !this._schichtPerson();
       e = [
-        { text: "Wiederholen …", icon: ICON.wdh, aus, aktion: () => this._schichtRhythmus() },
+        { text: "Schichtrotation …", icon: ICON.wdh, aus, aktion: () => this._rotationen() },
+        { text: "Zeitraum wiederholen …", icon: ICON.wdh, aus, aktion: () => this._schichtRhythmus() },
         { text: "Schichten bearbeiten …", icon: ICON.regler, aus, aktion: () => this._schichtArten() },
         { text: "Kalender & Erinnerung …", icon: ICON.woche, aus, aktion: () => this._schichtEinstellung() },
         { text: "Statistik …", icon: ICON.tabelle, aktion: () => this._schichtStatistik() },
@@ -2399,7 +2440,8 @@ class PlanerPanel extends HTMLElement {
           <span class="skurz">${esc(a.kurz)}</span><span class="sname">${esc(a.name)}</span></button>`).join("")}
         <button type="button" class="stempel radierer" data-stempel="leer" aria-pressed="${stempel === "leer"}" title="Schicht entfernen"><span class="skurz">${ICON.zu}</span><span class="sname">Entfernen</span></button>
       </div>
-      <p class="hinweis stempel-hinweis" role="status">${stempel ? `${stempel === "leer" ? "Entfernen" : esc(plan.arten.find((a) => a.id === stempel)?.name || "")}: Tage antippen` : ""}</p>`}
+      <p class="hinweis stempel-hinweis" role="status">${stempel ? `${stempel === "leer" ? "Entfernen" : esc(plan.arten.find((a) => a.id === stempel)?.name || "")}: Tage antippen` : ""}</p>
+      <button type="button" class="knopf klein rota-knopf" data-aktion="schicht-rotation">${ICON.wdh}Schichtrotation${(plan.rotationen || []).length ? ` (${plan.rotationen.length})` : ""}</button>`}
       <div class="schicht-fuss">
         <div class="schicht-summe"><b>${Math.floor(minuten / 60)} Std.${minuten % 60 ? ` ${minuten % 60} Min.` : ""}</b> im ${MONATE[monat]}
           ${plan.arten.filter((a) => anzahl[a.id]).map((a) => `<span class="chip" style="--b:${a.farbe}"><span class="punkt" aria-hidden="true"></span> ${anzahl[a.id]}× ${esc(a.name)}</span>`).join("")}</div>
@@ -2746,8 +2788,250 @@ class PlanerPanel extends HTMLElement {
     if (!art && !this._narrow) $("sf-name").focus();
   }
 
+  // ---------- Schichtrotation wie in der Kalender-App: Raster bauen, gespeichert je Person, als einzelne Tage eintragen ----------
+  _rotationenVon(person) { return this._plan(person).rotationen || []; }
+  async _rotationenSichern(person, liste) {
+    const erg = await this._ws({ type: "planer/schicht_rotationen", person, rotationen: liste });
+    const s = (this._daten.schichten ||= {});
+    (s[person] ||= { arten: [], tage: {} }).rotationen = erg?.rotationen || liste;
+    return s[person].rotationen;
+  }
+  _rotationen() {
+    const person = this._schichtPerson();
+    if (!person) return;
+    const meine = this._rotationenVon(person);
+    // Ohne gespeicherte Rotation geht es gleich ins Raster
+    if (!meine.length) return this._rotationBauen(null, true);
+    const dlg = this.shadowRoot.getElementById("blatt");
+    dlg.onclose = null; dlg._vorZu = null;
+    dlg.innerHTML = `<form method="dialog" id="rlform" novalidate>
+      <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}
+        <span class="l"></span><h2 id="blatt-titel">Schichtrotation</h2><button type="submit" class="knopf text fett r">Fertig</button></div>
+      <ul class="sliste" role="list">${meine.map((r) => `<li><button type="button" class="szeile" data-rot="${esc(r.id)}">
+          <span class="sz-text"><b>${esc(r.name)}</b><small>${rotTageText(r.folge.length)}${r.bis ? ` · eingetragen bis ${esc(rotDatum(r.bis))}` : ""}</small></span>${ICON.vor}</button></li>`).join("")}
+        <li><button type="button" class="szeile neu" data-rot=""><span class="skurz">${ICON.plus}</span><span class="sz-text"><b>Neue Rotation</b></span></button></li>
+      </ul>
+    </form>`;
+    dlg.querySelectorAll("[data-rot]").forEach((b) => b.addEventListener("click", () => {
+      const r = meine.find((x) => x.id === b.dataset.rot);
+      if (r) this._rotationEintragen(r); else this._rotationBauen(null, false);
+    }));
+    this._wischZu(dlg);
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // Raster zum Bauen: unten die Schicht wählen, oben die Tage antippen
+  _rotationBauen(alt, allein) {
+    const person = this._schichtPerson();
+    const arten = this._plan(person).arten;
+    const meine = this._rotationenVon(person);
+    const vorschlag = `Rotation ${[...Array(99)].map((_, i) => i + 1).find((n) => !meine.some((r) => r.name === `Rotation ${n}`)) || 1}`;
+    const FREI = "";
+    const anfang = {};
+    (alt?.folge || []).forEach((id, i) => { anfang[i] = id && arten.some((a) => a.id === id) ? id : FREI; });
+    let felder = { ...anfang };
+    if (!arten.length) return this._schichtForm(null);
+    if (this._rotStempel === undefined || (this._rotStempel !== FREI && !arten.some((a) => a.id === this._rotStempel))) this._rotStempel = arten[0].id;
+    const folge = () => {
+      const max = Math.max(-1, ...Object.keys(felder).map(Number));
+      return [...Array(max + 1)].map((_, i) => felder[i] || null);
+    };
+    const dlg = this.shadowRoot.getElementById("blatt");
+    dlg.onclose = null; dlg._vorZu = null;
+    const zurueck = () => (allein ? this._zu(dlg) : alt ? this._rotationEintragen(alt) : this._rotationen());
+    dlg.innerHTML = `<form method="dialog" id="rbform" novalidate>
+      <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}
+        <button type="button" class="knopf text l" id="rb-abbrechen">Abbrechen</button><h2 id="blatt-titel">${alt ? "Rotation ändern" : "Neue Rotation"}<small class="rota-unter" id="rb-anzahl"></small></h2><button type="submit" class="knopf text fett r" id="rb-fertig">Fertig</button></div>
+      <div class="sgruppe"><label class="szeile-feld"><span>Titel</span><input id="rb-name" value="${esc(alt?.name || vorschlag)}" maxlength="40" autocomplete="off" aria-label="Titel der Rotation"></label></div>
+      <p class="hinweis">Unten eine Schicht wählen, dann die Tage antippen. Noch einmal antippen leert das Feld.</p>
+      <div class="rota-raster" id="rb-raster" role="grid" aria-label="Rotation, eine Zeile je Woche"></div>
+      <div class="stempelleiste rota-stempel" role="group" aria-label="Schicht zum Eintragen wählen">
+        ${arten.map((a) => `<button type="button" class="stempel" data-rstempel="${esc(a.id)}" style="--k:${a.farbe}" title="${esc(a.name)}"><span class="skurz">${esc(a.kurz)}</span><span class="sname">${esc(a.name)}</span></button>`).join("")}
+        <button type="button" class="stempel radierer" data-rstempel=""><span class="skurz">–</span><span class="sname">Frei</span></button>
+      </div>
+      <div class="rota-frage" id="rb-frage" hidden role="alertdialog" aria-labelledby="rb-frage-t">
+        <b id="rb-frage-t">Wann beginnt sie von vorn?</b>
+        <p class="hinweis">Nach dem letzten Tag, den du eingetragen hast, oder erst nach der vollen Woche? Dann sind die übrigen Tage frei.</p>
+        <div class="rota-knoepfe"><button type="button" class="knopf" data-laenge="kurz"></button><button type="button" class="knopf primaer" data-laenge="voll"></button></div>
+      </div>
+      ${alt ? `<button type="button" class="knopf gefahr breit" id="rb-weg">Rotation löschen</button>` : ""}
+      <p class="fehler" id="rb-fehler" role="alert"></p>
+    </form>`;
+    const $ = (id) => dlg.querySelector(`#${id}`);
+    const stempelZeigen = () => dlg.querySelectorAll("[data-rstempel]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rstempel === this._rotStempel)));
+    const zeichnen = () => {
+      const f = folge();
+      // Immer ein paar leere Wochen mehr, als schon belegt sind
+      const wochen = Math.min(26, Math.max(10, Math.ceil(f.length / 7) + 3));
+      let h = "";
+      for (let w = 0; w < wochen; w++) {
+        h += `<div class="rota-woche" role="row"><span class="rota-nr" aria-hidden="true">${w + 1}</span>`;
+        for (let t = 0; t < 7; t++) {
+          const n = w * 7 + t, wert = felder[n], a = arten.find((x) => x.id === wert), drin = n < f.length;
+          h += `<button type="button" role="gridcell" class="rota-feld ${wert !== undefined ? "belegt" : ""} ${a ? "art" : ""}" data-rfeld="${n}" ${a ? `style="--k:${a.farbe}"` : ""}
+            aria-label="Woche ${w + 1}, Tag ${t + 1}: ${a ? esc(a.name) : drin ? "frei" : "leer"}"><span aria-hidden="true">${a ? esc(a.kurz) : drin ? "–" : ""}</span></button>`;
+        }
+        h += "</div>";
+      }
+      $("rb-raster").innerHTML = h;
+      $("rb-anzahl").textContent = rotTageText(f.length);
+      $("rb-fertig").disabled = !f.some(Boolean);
+      $("rb-frage").hidden = true;
+    };
+    $("rb-raster").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-rfeld]");
+      if (!b) return;
+      const n = +b.dataset.rfeld;
+      if (felder[n] === this._rotStempel) delete felder[n]; else felder[n] = this._rotStempel;
+      felder = { ...felder };
+      zeichnen();
+      dlg.querySelector(`[data-rfeld="${n}"]`)?.focus();
+    });
+    dlg.querySelectorAll("[data-rstempel]").forEach((b) => b.addEventListener("click", () => { this._rotStempel = b.dataset.rstempel; stempelZeigen(); }));
+    const geaendert = () => JSON.stringify(felder) !== JSON.stringify(anfang) || ($("rb-name").value.trim() !== (alt?.name || vorschlag));
+    $("rb-abbrechen").addEventListener("click", () => {
+      if (!geaendert() || $("rb-abbrechen").dataset.sicher) return zurueck();
+      $("rb-abbrechen").dataset.sicher = "1";
+      $("rb-abbrechen").textContent = "Verwerfen?";
+      $("rb-abbrechen").classList.add("rota-warn");
+    });
+    const sichern = async (f) => {
+      const name = $("rb-name").value.trim() || vorschlag;
+      const gleich = alt && JSON.stringify(alt.folge) === JSON.stringify(f);
+      const r = alt ? { ...alt, name, folge: f, ...(gleich ? {} : { von: null, bis: null }) } : { id: Math.random().toString(36).slice(2, 10), name, folge: f, von: null, bis: null };
+      const liste = alt ? meine.map((x) => (x.id === alt.id ? r : x)) : [...meine, r];
+      try {
+        const neu = await this._rotationenSichern(person, liste);
+        this._sagen(`${name} gespeichert`);
+        this._rotationEintragen(neu.find((x) => x.id === r.id) || r);
+      } catch (err) { $("rb-fehler").textContent = err.message || "Speichern hat nicht geklappt."; }
+    };
+    $("rbform").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = folge();
+      if (!f.some(Boolean)) return;
+      // Endet die Folge mitten in der Woche mit einer Schicht, ist offen, ob der Rest frei ist
+      if (f.length % 7 && f[f.length - 1]) {
+        const voll = Math.ceil(f.length / 7) * 7;
+        dlg.querySelector('[data-laenge="kurz"]').textContent = `Nach ${f.length} ${f.length === 1 ? "Tag" : "Tagen"}`;
+        dlg.querySelector('[data-laenge="voll"]').textContent = `Nach ${voll} Tagen`;
+        $("rb-frage").hidden = false;
+        $("rb-frage").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        dlg.querySelector('[data-laenge="voll"]').focus();
+        return;
+      }
+      sichern(f);
+    });
+    dlg.querySelectorAll("[data-laenge]").forEach((b) => b.addEventListener("click", () => {
+      const f = folge();
+      sichern(b.dataset.laenge === "voll" ? [...f, ...Array(Math.ceil(f.length / 7) * 7 - f.length).fill(null)] : f);
+    }));
+    $("rb-weg")?.addEventListener("click", async () => {
+      if (!$("rb-weg").dataset.sicher) { $("rb-weg").dataset.sicher = "1"; $("rb-weg").textContent = `„${alt.name}“ wirklich löschen? Eingetragene Schichten bleiben im Plan`; return; }
+      try {
+        const rest = await this._rotationenSichern(person, meine.filter((x) => x.id !== alt.id));
+        this._sagen(`${alt.name} gelöscht`);
+        if (rest.length) this._rotationen(); else this._zu(dlg);
+      } catch (err) { $("rb-fehler").textContent = err.message || "Löschen hat nicht geklappt."; }
+    });
+    zeichnen();
+    stempelZeigen();
+    this._wischZu(dlg);
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // Eine gespeicherte Rotation für einen Zeitraum in den Plan eintragen
+  _rotationEintragen(r) {
+    const person = this._schichtPerson();
+    const plan = this._plan(person);
+    const nachId = (id) => plan.arten.find((a) => a.id === id);
+    const vollstaendig = r.folge.every((id) => !id || nachId(id));
+    const MAX_TAGE = 731;
+    let von = rotStartVorschlag(r, heute());
+    let bis = iso(plusMonate(ausIso(von), 3));
+    let ueber = false;
+    const am = (tag) => { const n = tageZwischen(von, tag); return n < 0 ? null : r.folge[n % r.folge.length] || null; };
+    const tage = () => { const m = {}; for (let t = ausIso(von); iso(t) <= bis; t = plusTage(t, 1)) m[iso(t)] = am(iso(t)); return m; };
+    const dlg = this.shadowRoot.getElementById("blatt");
+    dlg.onclose = null; dlg._vorZu = null;
+    dlg.innerHTML = `<form method="dialog" id="reform" novalidate>
+      <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}
+        <button type="button" class="knopf text l" id="re-zurueck">Zurück</button><h2 id="blatt-titel">${esc(r.name)}<small class="rota-unter">${rotTageText(r.folge.length)}, dann von vorn</small></h2><button type="button" class="knopf text fett r" id="re-bearb">Bearbeiten</button></div>
+      ${!vollstaendig ? `<div class="sgruppe"><p class="rota-luecke">Eine Schicht aus dieser Rotation gibt es nicht mehr. Tippe auf „Bearbeiten“ und fülle die Lücken.</p></div>` : `
+      <div class="sgruppe">
+        <label class="szeile-feld"><span>Tag 1 ist am</span><input id="re-von" type="date" value="${von}"></label>
+        <label class="szeile-feld"><span>Eintragen bis</span><input id="re-bis" type="date" value="${bis}"></label>
+        <div class="rota-pillen">${[[3, "3 Monate"], [6, "6 Monate"], [12, "1 Jahr"]].map(([n, t]) => `<button type="button" class="knopf klein" data-monate="${n}">${t}</button>`).join("")}</div>
+      </div>
+      <h3 class="rota-abschnitt">So sieht es aus</h3>
+      <div class="sgruppe"><div class="rota-vorschau" id="re-vorschau"></div></div>
+      <div id="re-belegt" hidden>
+        <div class="sgruppe"><label class="szeile-feld schalter-zeile"><span>Vorhandene Schichten überschreiben</span><input type="checkbox" role="switch" id="re-ueber"></label></div>
+        <p class="hinweis rota-belegt-text" id="re-belegt-text"></p>
+      </div>
+      <button type="submit" class="knopf primaer breit rota-los" id="re-los"></button>
+      <p class="fehler" id="re-fehler" role="alert"></p>`}
+    </form>`;
+    const $ = (id) => dlg.querySelector(`#${id}`);
+    $("re-zurueck").addEventListener("click", () => this._rotationen());
+    $("re-bearb").addEventListener("click", () => this._rotationBauen(r, false));
+    let aenderungen = {};
+    const aktualisieren = () => {
+      if (!vollstaendig) return;
+      $("re-von").value = von; $("re-bis").value = bis;
+      dlg.querySelectorAll("[data-monate]").forEach((b) => b.setAttribute("aria-pressed", String(bis === iso(plusMonate(ausIso(von), +b.dataset.monate)))));
+      // Bis zu vier Wochen ab dem ersten Tag, damit man den Takt prüfen kann
+      const wochen = Math.min(4, Math.max(2, Math.ceil(r.folge.length / 7)));
+      $("re-vorschau").innerHTML = [...Array(wochen * 7)].map((_, i) => {
+        const t = plusTage(ausIso(von), i), a = nachId(am(iso(t)));
+        return `<span class="rh-tag" ${a ? `style="--k:${a.farbe}"` : ""} aria-label="${esc(`${datumText(iso(t))}: ${a ? a.name : "Frei"}`)}"><small aria-hidden="true">${WT_KURZ[wt(t)]} ${t.getDate()}.</small><b aria-hidden="true">${a ? esc(a.kurz) : "–"}</b></span>`;
+      }).join("");
+      const alle = tage();
+      const belegt = Object.entries(alle).filter(([t, a]) => plan.tage[t] && plan.tage[t] !== a).length;
+      aenderungen = Object.fromEntries(Object.entries(alle).filter(([t, a]) => (plan.tage[t] || null) !== a && (ueber || !plan.tage[t])));
+      $("re-belegt").hidden = !belegt;
+      const e = belegt === 1 ? "1 Tag hat" : `${belegt} Tage haben`;
+      $("re-belegt-text").textContent = `${e} schon eine andere Schicht und ${ueber ? (belegt === 1 ? "wird ersetzt." : "werden ersetzt.") : (belegt === 1 ? "bleibt, wie er ist." : "bleiben, wie sie sind.")}`;
+      $("re-belegt-text").classList.toggle("rota-warn", ueber);
+      const n = Object.keys(aenderungen).length;
+      $("re-los").textContent = n === 0 ? "Schon alles eingetragen" : n === 1 ? "1 Tag eintragen" : `${n} Tage eintragen`;
+      $("re-los").disabled = !n;
+    };
+    if (vollstaendig) {
+      $("re-von").addEventListener("change", () => {
+        const d = $("re-von").value;
+        if (!d) return;
+        if (bis < d || tageZwischen(d, bis) > MAX_TAGE) bis = iso(plusMonate(ausIso(d), 3));
+        von = d; aktualisieren();
+      });
+      $("re-bis").addEventListener("change", () => {
+        const d = $("re-bis").value;
+        if (!d) return;
+        bis = d < von ? von : tageZwischen(von, d) > MAX_TAGE ? iso(plusTage(ausIso(von), MAX_TAGE)) : d;
+        aktualisieren();
+      });
+      dlg.querySelectorAll("[data-monate]").forEach((b) => b.addEventListener("click", () => { bis = iso(plusMonate(ausIso(von), +b.dataset.monate)); aktualisieren(); }));
+      $("re-ueber").addEventListener("change", () => { ueber = $("re-ueber").checked; aktualisieren(); });
+      $("reform").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const n = Object.keys(aenderungen).length;
+        if (!n) return;
+        try { await this._rotationenSichern(person, this._rotationenVon(person).map((x) => (x.id === r.id ? { ...x, von, bis } : x))); }
+        catch (err) { $("re-fehler").textContent = err.message || "Speichern hat nicht geklappt."; return; }
+        this._zu(dlg);
+        this._schichtSetzen(person, aenderungen);
+        this._sagen(`${r.name}: ${n === 1 ? "1 Tag" : `${n} Tage`} eingetragen`);
+      });
+      aktualisieren();
+    }
+    this._wischZu(dlg);
+    if (!dlg.open) dlg.showModal();
+  }
+
   // Rhythmus wie in Supershift: Folge von Kürzeln wiederholen (z. B. F F S S N N X X)
+  // Seit der Schichtrotation gibt es hier nur noch „Zeitraum wiederholen“; die Rotation ersetzt den Kürzel-Rhythmus.
   _schichtRhythmus() {
+    this._rhModus = "kopie";
     const person = this._schichtPerson();
     const plan = this._plan(person);
     const dlg = this.shadowRoot.getElementById("blatt");
@@ -2756,11 +3040,7 @@ class PlanerPanel extends HTMLElement {
     const start = this._sStart && this._sStart > jetzt ? iso(this._sStart) : heute();
     dlg.innerHTML = `<form method="dialog" id="rhform" novalidate>
       <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}
-        <button type="button" class="knopf text l" id="rh-abbrechen">Abbrechen</button><h2 id="blatt-titel">Schichten wiederholen</h2><button type="submit" class="knopf text fett r">Eintragen</button></div>
-      <div class="seg rh-modus" role="group" aria-label="Art der Wiederholung">
-        <button type="button" data-rhmodus="muster" aria-pressed="${this._rhModus !== "kopie"}">Rhythmus</button>
-        <button type="button" data-rhmodus="kopie" aria-pressed="${this._rhModus === "kopie"}">Zeitraum wiederholen</button>
-      </div>
+        <button type="button" class="knopf text l" id="rh-abbrechen">Abbrechen</button><h2 id="blatt-titel">Zeitraum wiederholen</h2><button type="submit" class="knopf text fett r">Eintragen</button></div>
       <div id="rh-m" ${this._rhModus === "kopie" ? "hidden" : ""}>
       <p class="hinweis">Kürzel der Reihe nach, mit Leerzeichen getrennt. „-“ heißt keine Schicht. Der Rhythmus wiederholt sich bis zum Enddatum.</p>
       <div class="schnellwahl">${plan.arten.map((a) => `<button type="button" class="knopf klein" data-rh="${esc(a.kurz)}" style="--k:${a.farbe}">${esc(a.kurz)} · ${esc(a.name)}</button>`).join("")}<button type="button" class="knopf klein" data-rh="-">– frei lassen</button><button type="button" class="knopf klein" data-rh="zurueck">⌫</button></div>
@@ -3884,6 +4164,7 @@ class PlanerPanel extends HTMLElement {
     if (art === "kal-wahl") return this._kalenderWahl();
     if (art === "schicht-arten") return this._schichtArten();
     if (art === "schicht-rhythmus") return this._schichtRhythmus();
+    if (art === "schicht-rotation") return this._rotationen();
     if (art === "schicht-einst") return this._schichtEinstellung();
     if (art === "schicht-neu") return this._schichtForm(null);
     if (art === "erweitert") return this._erweitert();

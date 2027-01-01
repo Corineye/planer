@@ -389,7 +389,7 @@ class Planer:
     # ---------- Schichtplan (wie Supershift) ----------
     def schichtplan(self, person: str) -> dict[str, Any]:
         e = self.schichten.get(person) or {}
-        return {"arten": e.get("arten") or [], "tage": e.get("tage", {})}
+        return {"arten": e.get("arten") or [], "tage": e.get("tage", {}), "rotationen": e.get("rotationen") or []}
 
     async def schicht_arten(self, person: str, arten: list[dict[str, Any]]) -> dict[str, Any]:
         sauber, ids = [], set()
@@ -431,6 +431,37 @@ class Planer:
                 ziel[tag] = art
             else:
                 ziel.pop(tag, None)
+        await self._sichern()
+        return self.schichtplan(person)
+
+    async def schicht_rotationen(self, person: str, rotationen: list[dict[str, Any]]) -> dict[str, Any]:
+        """Gespeicherte Schichtrotationen einer Person (ersetzt die ganze Liste).
+
+        Eine Rotation ist eine Folge von Art-IDs, None = frei. Eingetragen werden nur die Tage (schicht_tage);
+        von/bis merken sich den zuletzt eingetragenen Zeitraum. Art-IDs gelöschter Schichten bleiben stehen,
+        damit die Oberfläche auf die Lücke hinweisen kann.
+        """
+        datum = lambda v: str(v) if v and re.match(r"^\d{4}-\d{2}-\d{2}$", str(v)) else None  # noqa: E731
+        sauber, ids = [], set()
+        for x in rotationen[:20]:
+            if not isinstance(x, dict) or not isinstance(x.get("folge"), list):
+                continue
+            folge = [(_text(a, 12) or None) if a else None for a in x["folge"][:26 * 7]]
+            if not any(folge):
+                continue
+            rid = _text(x.get("id"), 12) or uuid.uuid4().hex[:8]
+            if rid in ids:
+                continue
+            ids.add(rid)
+            sauber.append({
+                "id": rid,
+                "name": _text(x.get("name"), 40) or f"Rotation {len(sauber) + 1}",
+                "folge": folge,
+                "von": datum(x.get("von")),
+                "bis": datum(x.get("bis")),
+            })
+        plan = self.schichten.setdefault(person, {})
+        plan["rotationen"] = sauber
         await self._sichern()
         return self.schichtplan(person)
 
