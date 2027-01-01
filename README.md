@@ -101,7 +101,8 @@ Installation über HACS (Typ **Integration**). In die `configuration.yaml` muss 
 - **Schicht-Karte fürs Dashboard** (v0.16, wie das Schichten-Widget der Kalender-App): Dashboard bearbeiten ›
   Karte hinzufügen › „Planer: Schichten“ (`type: custom:planer-schicht-card`). `groesse: klein` (heute und morgen),
   `woche` (die nächsten 7 Tage) oder `gross` (`wochen: 2–6` ab dieser Woche, die Schichten der anderen Person als
-  Streifen darunter), optional `titel`. Antippen öffnet den Planer. Wird von der Integration automatisch geladen. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
+  Streifen darunter), `naechste` (klein 2×2: nächste Schicht von dir und Linda) oder `woche_beide` (klein 2×2:
+  7 Tage, eine Zeile pro Person), optional `titel`. Antippen öffnet den Planer. Wird von der Integration automatisch geladen. Plan pro Person: oben „Ich“/„Linda“ wählt, wessen Plan bearbeitet wird, „Alle“ zeigt beide.
   Schichten erscheinen in Zeitleiste, Woche, Monat und Tages-Pop-up und werden automatisch in den Kalender
   „<Vorname> Arbeit“ übertragen (oder einen anderen, unter „Kalender & Erinnerung“). Dort auch die Push-Erinnerung
   pro Person: am Vorabend zu einer Uhrzeit oder 30 Min. bis 3 Std. vor Schichtbeginn.

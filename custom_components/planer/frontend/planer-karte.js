@@ -21,6 +21,8 @@
             { value: "klein", label: "Klein: heute und morgen" },
             { value: "woche", label: "Woche: die nächsten 7 Tage" },
             { value: "gross", label: "Groß: Wochen mit der anderen Person" },
+            { value: "naechste", label: "Klein: nächste Schicht von beiden" },
+            { value: "woche_beide", label: "Klein: Woche von beiden" },
           ] } } },
           { name: "wochen", selector: { number: { min: 2, max: 6, mode: "box" } } },
           { name: "titel", selector: { text: {} } },
@@ -29,7 +31,7 @@
       };
     }
     setConfig(c) { this._c = { groesse: "klein", wochen: 4, ...c }; this._zeichnen(); }
-    getCardSize() { return { klein: 2, woche: 2, gross: 4 + Math.max(0, (this._c?.wochen || 4) - 3) }[this._c?.groesse] || 2; }
+    getCardSize() { return { klein: 2, woche: 2, naechste: 2, woche_beide: 2, gross: 4 + Math.max(0, (this._c?.wochen || 4) - 3) }[this._c?.groesse] || 2; }
     getGridOptions() {
       const g = this._c?.groesse;
       return g === "gross" ? { columns: 12, rows: 2 + (this._c.wochen || 4), min_columns: 6 } : g === "woche" ? { columns: 12, rows: 2, min_columns: 6 } : { columns: 6, rows: 2, min_columns: 3 };
@@ -78,6 +80,32 @@
     _tagZeile(wann, a) {
       return `<div class="tag">${this._marke(a, 34)}<div class="text"><small>${wann}</small><b>${esc(a?.name || "Keine Schicht")}</b>${zeit(a) ? `<small>${esc(zeit(a))}</small>` : ""}</div></div>`;
     }
+    // Personen mit Schichtplan, ich zuerst
+    _personen() {
+      const d = this._d;
+      return Object.keys(d.schichten).filter((p) => (d.schichten[p]?.arten || []).length).sort((a, b) => (a === d.ich ? -1 : b === d.ich ? 1 : 0));
+    }
+    _vorname(p) { return ((this._d.personen.find((x) => x.id === p) || {}).name || "?").split(" ")[0]; }
+    // Kleine Karten (2×2) mit beiden Personen: nächste Schicht oder die Woche ab heute
+    _beide(art, jetzt) {
+      const pers = this._personen();
+      if (art === "naechste") {
+        return `<div class="beide">${pers.map((p) => {
+          let t = null, a = null;
+          for (let i = 0; i < 60 && !a; i++) { t = plus(jetzt, i); a = this._am(p, iso(t)); }
+          const i = a ? Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate())) / 864e5) : -1;
+          const wann = !a ? "" : i === 0 ? "Heute" : i === 1 ? "Morgen" : `${WT[wt(t)]} ${t.getDate()}.`;
+          return `<div class="tag">${this._marke(a, 32)}<div class="text"><small><b class="wer">${esc(this._vorname(p))}</b>${wann ? ` · ${wann}` : ""}</small><b>${esc(a?.name || "Keine Schicht geplant")}</b>${zeit(a) ? `<small>${esc(zeit(a))}</small>` : ""}</div></div>`;
+        }).join("")}</div>`;
+      }
+      return `<div class="wb" style="--n:${pers.length}">
+        <span></span>${[...Array(7)].map((_, i) => { const t = plus(jetzt, i); return `<small class="wbk ${i === 0 ? "heute" : ""}" aria-hidden="true">${WT[wt(t)][0]}<br>${t.getDate()}</small>`; }).join("")}
+        ${pers.map((p) => `<small class="wbp" title="${esc(this._vorname(p))}">${esc(this._vorname(p)[0])}</small>${[...Array(7)].map((_, i) => {
+          const t = plus(jetzt, i), a = this._am(p, iso(t));
+          return `<span class="wbz" aria-label="${esc(`${this._vorname(p)}, ${WT[wt(t)]} ${t.getDate()}.: ${a ? `${a.name} ${zeit(a)}` : "keine Schicht"}`)}">${this._marke(a, 22)}</span>`;
+        }).join("")}`).join("")}
+      </div>`;
+    }
     _zeichnen() {
       if (!this._c) return;
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -88,7 +116,8 @@
       let inhalt;
       if (this._fehler) inhalt = `<p class="hinweis">${esc(this._fehler)}</p>`;
       else if (!d) inhalt = `<p class="hinweis">Lädt …</p>`;
-      else if (!(d.schichten[ich]?.arten || []).length) inhalt = `<p class="hinweis">Noch keine Schichten</p>`;
+      else if (!(d.schichten[ich]?.arten || []).length && !(c.groesse === "naechste" || c.groesse === "woche_beide") || !this._personen().length) inhalt = `<p class="hinweis">Noch keine Schichten</p>`;
+      else if (c.groesse === "naechste" || c.groesse === "woche_beide") inhalt = this._beide(c.groesse, jetzt);
       else if (c.groesse === "woche") {
         inhalt = `<div class="woche">${[...Array(7)].map((_, i) => {
           const t = plus(jetzt, i), a = this._am(ich, iso(t));
@@ -123,6 +152,14 @@
         .tag{display:flex;align-items:center;gap:10px;min-width:0}
         .tag .text{display:grid;min-width:0}
         .tag b{font-size:14px;font-weight:600;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .beide{display:grid;gap:10px}
+        .wer{color:var(--primary-text-color);font-weight:600;font-size:12px}
+        .wb{display:grid;grid-template-columns:14px repeat(7,minmax(0,1fr));gap:4px 2px;align-items:center;justify-items:center}
+        .wbk{text-align:center;font-size:10px;line-height:1.2}
+        .wbk.heute{color:var(--primary-color);font-weight:700}
+        .wbp{font-weight:700;color:var(--primary-text-color)}
+        .wbz{display:grid;place-items:center}
+        .wb .marke.leer{box-shadow:none;opacity:.6}
         .woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
         .wtag{display:grid;justify-items:center;gap:4px}
         .wtag.heute small{color:var(--primary-color);font-weight:700}
