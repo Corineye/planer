@@ -1,4 +1,4 @@
-// Panel „Planer“: Heute mit Top 3, Demnächst, Eingang, Schnelleingabe, Wiederholungen.
+// Panel „Planer“, aufgebaut wie die Kalender-App: Kalender, Schichten, Planer (Aufgaben, Einkauf, Notizen, Projekte), Optionen.
 // Daten kommen über die Websocket-Befehle planer/* aus der Integration (daten.py).
 // Barrierefrei: echte Buttons und Formulare, sichtbarer Fokus, Ansagen für Bildschirmleser,
 // jede Geste hat auch einen Knopf.
@@ -40,7 +40,7 @@ function kw(d) {
 }
 
 function datumText(s, mitWochentag = true) {
-  if (!s) return "Eingang";
+  if (!s) return "Ohne Datum";
   const h = heute();
   if (s === h) return "Heute";
   if (s === iso(plusTage(new Date(), 1))) return "Morgen";
@@ -301,10 +301,10 @@ const CSS = `
    Inhalt auf festen Karten. HA setzt die Grundschrift auf 14 px, darum hier feste px-Werte. */
 :host{
   /* Farben hell */
-  --bg:#f2f2f7; --card:#ffffff; --card2:#f2f2f7; --fg:#000000; --muted:#636366;
-  --line:rgba(60,60,67,.14); --line2:rgba(60,60,67,.30); --fill:rgba(120,120,128,.12); --fill2:rgba(120,120,128,.2);
-  --mint:#0066cc; --accent:#0066cc; --accent-fill:#0066cc; --on-mint:#ffffff; --mint-dim:rgba(0,102,204,.10);
-  --warn:#9a5200; --warn-dim:rgba(255,149,0,.16); --red:#d70015; --focus:#0066cc;
+  --bg:#f2f3f7; --card:#ffffff; --card2:#f2f3f7; --hoch:#e9ebf0; --fg:#101114; --muted:#5b5f68;
+  --stern:#e8a317; --line:rgba(0,0,0,.08); --line2:rgba(60,60,67,.30); --fill:rgba(120,120,128,.12); --fill2:rgba(120,120,128,.2);
+  --mint:#2a62da; --accent:#2a62da; --accent-fill:#2f6beb; --on-mint:#ffffff; --mint-dim:rgba(47,107,235,.14);
+  --warn:#9a5200; --warn-dim:rgba(255,149,0,.16); --red:#c92a33; --focus:#2f6beb;
   --thumb:#ffffff; --thumb-schatten:0 1px 4px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04);
   --glas:rgba(255,255,255,.66); --glas-rand:rgba(255,255,255,.8); --glas-blur:blur(22px) saturate(180%);
   --glas-schatten:0 8px 28px rgba(0,0,0,.10),0 1px 2px rgba(0,0,0,.06);
@@ -319,26 +319,17 @@ const CSS = `
   --z-leiste:10; --z-fab:11;
   display:block; min-height:100vh; min-height:100dvh; color:var(--fg); font-family:var(--font); font-size:var(--t-text); line-height:1.4;
   color-scheme:light dark; -webkit-font-smoothing:antialiased;
-  background:
-    radial-gradient(60vmax 40vmax at 10% -10%,rgba(0,122,255,.08),transparent 60%),
-    radial-gradient(50vmax 40vmax at 100% 10%,rgba(175,82,222,.06),transparent 60%),
-    var(--bg);
-  background-attachment:fixed;
+  background:var(--bg);
 }
 @media (prefers-color-scheme:dark){:host{
-  --bg:#000000; --card:#1c1c1e; --card2:#2c2c2e; --fg:#ffffff; --muted:#aeaeb4;
-  --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.28); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.36);
-  --mint:#5aa9ff; --accent:#5aa9ff; --accent-fill:#0a6cd9; --on-mint:#ffffff; --mint-dim:rgba(90,169,255,.16);
-  --warn:#ffb340; --warn-dim:rgba(255,159,10,.18); --red:#ff6b61; --focus:#5aa9ff;
+  --bg:#0e1013; --card:#1c1f24; --card2:#272b31; --hoch:#272b31; --fg:#f3f4f6; --muted:#a4a9b2;
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.28); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.36);
+  --mint:#7aa6ff; --accent:#7aa6ff; --accent-fill:#5b92ff; --on-mint:#06142f; --mint-dim:rgba(91,146,255,.20);
+  --warn:#ffb340; --warn-dim:rgba(255,159,10,.18); --red:#ff6b6b; --focus:#5b92ff;
   --thumb:#636366; --thumb-schatten:0 1px 4px rgba(0,0,0,.4);
   --glas:rgba(40,40,44,.62); --glas-rand:rgba(255,255,255,.12);
   --glas-schatten:0 8px 28px rgba(0,0,0,.55),0 1px 2px rgba(0,0,0,.4);
   --karte-schatten:0 0 0 transparent;
-  background:
-    radial-gradient(60vmax 40vmax at 10% -10%,rgba(10,132,255,.16),transparent 60%),
-    radial-gradient(50vmax 40vmax at 100% 10%,rgba(191,90,242,.10),transparent 60%),
-    var(--bg);
-  background-attachment:fixed;
 }}
 .schmal{--t-gross:34px; --t-titel:20px; --t-kopf:17px; --t-text:17px; --t-sub:15px; --t-fuss:13px; --t-klein:12px; --t-tab:11px; font-size:var(--t-text)}
 
@@ -536,16 +527,8 @@ aside.kal{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);positio
 .frei{font-size:var(--t-fuss);color:var(--muted);margin:0}
 
 /* ---------- Kalender ---------- */
-.wkopf{display:flex;gap:var(--s2) var(--s3);align-items:center;flex-wrap:wrap}
-.wkopf h2{margin:0 auto 0 0;font-size:var(--t-titel);font-weight:700;display:flex;gap:var(--s2);align-items:baseline;flex-wrap:wrap}
-.wkopf h2 .zahl{font-size:var(--t-sub);color:var(--muted);font-weight:500}
-.kalumschalter{justify-self:start;margin-bottom:var(--s1)}
-.wkopf .kalumschalter{margin:0;justify-self:auto}
-.wkopf .navi .knopf{padding:0 var(--s3)}
-.wkopf .navi{display:flex;gap:var(--s2);align-items:center}
-.schmal .wkopf:has(#w-titel){flex-wrap:nowrap}
-.schmal #w-titel{flex-wrap:nowrap;white-space:nowrap;min-width:0}
-.schmal #w-titel .zahl{font-size:var(--t-titel);font-weight:700;color:var(--muted)}
+.navi{display:flex;gap:var(--s2);align-items:center}
+.navi .knopf{padding:0 var(--s3)}
 .kalleiste{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;justify-content:space-between}
 .kalleiste .seg{flex:none}
 .monat{--kompakt:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;align-content:start}
@@ -694,8 +677,8 @@ fieldset .feld input,fieldset .feld select,fieldset .feld textarea,fieldset .tei
 .farben input[type=color]{width:32px;height:28px;border:0;background:none;padding:0}
 
 /* ===== v0.6: Zeitleiste, Tagesraster, Hinweise, Suche, Animationen ===== */
-:host{--rot:#d70015;--rot-dim:rgba(215,0,21,.08);--bewegung:cubic-bezier(.2,.8,.2,1)}
-@media (prefers-color-scheme:dark){:host{--rot:#ff6b61;--rot-dim:rgba(255,69,58,.14)}}
+:host{--rot:#c92a33;--rot-dim:rgba(217,54,62,.08);--bewegung:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-color-scheme:dark){:host{--rot:#ff6b6b;--rot-dim:rgba(255,107,107,.14)}}
 .gkopf{display:flex;align-items:center;gap:var(--s3);justify-content:space-between;flex-wrap:wrap}
 .ueberfaellig h2{color:var(--rot)}
 .ueberfaellig li.aufgabe .zeile{box-shadow:inset 4px 0 0 var(--rot),var(--karte-schatten)}
@@ -1091,16 +1074,9 @@ dialog:has(.stat-raster.zwei){width:min(820px,calc(100vw - 32px))}
 .ngruppe h2{margin:0 var(--s3);font-size:var(--t-text);font-weight:700;letter-spacing:-.01em}
 .nliste{list-style:none;margin:0;padding:0;background:var(--card);border-radius:var(--r-karte);overflow:hidden;box-shadow:var(--karte-schatten)}
 .nrow{position:relative;background:var(--card);overflow:hidden}
-.nrow-aktionen{position:absolute;top:0;right:0;bottom:0;width:168px;display:flex;visibility:hidden}
-.nrow.zieht .nrow-aktionen,.nrow.offen .nrow-aktionen{visibility:visible}
-.nrow-aktionen button{flex:1;border:0;padding:0 var(--s2);color:#fff;font:inherit;font-size:var(--t-sub);font-weight:600;cursor:pointer}
-.nrow-an{background:#ff9f0a}
-.nrow-weg{background:#ff3b30}
 .nrow-zeile{position:relative;z-index:1;display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;width:100%;min-height:62px;padding:10px var(--s4);border:0;border-radius:0;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;touch-action:pan-y;transition:transform .25s var(--bewegung);-webkit-user-select:none;user-select:none}
 .nrow-zeile::before{content:"";position:absolute;top:0;left:var(--s4);right:0;height:1px;background:var(--line)}
 .nrow:first-child .nrow-zeile::before{display:none}
-.nrow.zieht .nrow-zeile{transition:none}
-.nrow.offen .nrow-zeile{transform:translateX(-168px)}
 .nrow-zeile:active{background:var(--fill)}
 .nrow-titel{display:flex;gap:var(--s2);align-items:center;font-weight:600;font-size:var(--t-text);line-height:1.3;min-width:0}
 .nrow-titel>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -1324,6 +1300,195 @@ li.aufgabe .zeile,.nrow-zeile{-webkit-touch-callout:none}
 }
 .sb i{background:color-mix(in srgb,currentColor 20%,transparent)}
 .rh-tag b{color:var(--fg)}
+
+/* ---------- Aufbau und Aussehen wie in der Kalender-App (0.19) ---------- */
+:host{--r-karte:20px}
+header h1{letter-spacing:-.025em}
+#rahmen:not(.schmal) header .titel-block{min-width:200px}
+@media (max-width:359px){.schmal .unterkopf .seg button{padding:0 5px}.schmal nav.tabs[aria-label]{padding:4px 3px}.schmal nav.tabs[aria-label] button{padding:0;letter-spacing:-.02em}}
+.datum.zuheute{border:0;background:none;padding:0;text-align:left;cursor:pointer;justify-self:start;position:relative}
+.datum.zuheute::after{content:"";position:absolute;inset:-12px -12px}
+.datum.zuheute b{color:var(--accent);font-weight:600}
+.seg{background:var(--hoch);border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:4px}
+.seg button{font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--fg)}
+@media (prefers-color-scheme:dark){.seg{background:#1c1f24}.seg button[aria-pressed="true"]{background:#33383f}}
+.rund,.navi .knopf{background:var(--card);border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.unterkopf{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:46px}
+.unterkopf .navi:only-child{margin-left:auto}
+.schmal .unterkopf .seg button{min-height:36px;padding:0 clamp(5px,2.4vw,14px);font-size:clamp(12px,3.6vw,15px)}
+section.gruppe:has(>h2.sr:only-child){position:absolute}
+.schmal .unterkopf .navi .knopf{display:none}
+.schmal .unterkopf .navi{gap:0}
+.schmal .unterkopf .navi .rund{background:none;width:clamp(28px,9vw,36px)}
+.schmal header{min-height:60px}
+.schmal header h1{font-size:30px;white-space:nowrap;display:block}
+.schmal .wrap{gap:var(--s3)}
+
+/* Leiste unten mit Plus daneben */
+nav.tabs button{font-weight:600;color:var(--muted)}
+nav.tabs button[aria-current="page"]{background:var(--mint-dim);color:var(--accent)}
+.schmal nav.tabs[aria-label]{right:calc(var(--s3) + 74px);height:66px;padding:5px;align-items:stretch}
+.schmal nav.tabs[aria-label] button{min-height:0;border-radius:var(--r-voll)}
+.schmal .fab{right:var(--s3);bottom:calc(var(--s2) + 1px + env(safe-area-inset-bottom,0px));width:64px;height:64px}
+@media (orientation:landscape) and (max-height:520px){.schmal nav.tabs[aria-label]{right:calc(var(--s3) + 64px);height:54px}.schmal .fab{width:54px;height:54px;right:var(--s3);bottom:calc(var(--s2) + env(safe-area-inset-bottom,0px))}}
+
+/* Zeilen in weißen Karten mit Trennlinie, Liste nur als Farbe des Kreises */
+ul.liste{gap:0;background:var(--card);border-radius:var(--r-karte);overflow:hidden}
+li.aufgabe,li.aufgabe .zeile,li.aufgabe .wisch{border-radius:0}
+li.aufgabe .zeile,li.aufgabe.ueberf .zeile,.ueberfaellig li.aufgabe .zeile{box-shadow:none;min-height:54px;padding:2px 4px;gap:2px}
+ul.liste>li+li::before{content:"";position:absolute;z-index:1;top:0;left:50px;right:0;height:1px;background:var(--line);pointer-events:none}
+ul.liste>li{position:relative}
+.gruppiert li+li .zeile::before{display:none}
+li.aufgabe .haken::before,li.aufgabe.ueberf .haken::before{border-color:var(--b,var(--line2))}
+li.aufgabe .haken[aria-checked="true"]::before{border-color:var(--accent-fill)}
+.inhalt{gap:1px;padding:7px var(--s1)}
+.zeile .wann{flex:none;max-width:40%;font-size:var(--t-fuss);color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+li.ueberf .wann{color:var(--rot);font-weight:600}
+.zeile .wdh{color:var(--muted);display:grid;margin-left:6px}
+.zeile .wdh svg{width:15px;height:15px}
+.zeile .zeile-av{margin-left:8px}
+.stern{flex:none;width:40px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer;color:var(--muted);border-radius:12px}
+.stern svg{width:21px;height:21px;fill:none}
+.stern:not(.an) svg{opacity:.75}
+.stern.an,.stern-an{color:var(--stern)}
+.stern.an svg,.stern-an svg{fill:currentColor}
+.stern:active{transform:scale(.85)}
+.stern-an{align-self:center;display:inline-grid;margin-right:-2px}
+.stern-an svg{width:20px;height:20px}
+.schmal .zeile .mehr-knopf{display:none}
+li.hinzu button{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:0 15px;border:0;background:none;color:var(--muted);cursor:pointer;text-align:left}
+li.hinzu svg{width:20px;height:20px;color:var(--accent)}
+.leer{background:var(--card);border-radius:var(--r-karte);padding:var(--s4)}
+.ttitel{padding:0 var(--s2);font-size:var(--t-kopf)!important;min-height:30px}
+.gruppe h2.ttitel{align-items:center;gap:var(--s2);font-weight:650}
+
+/* Aufgaben */
+.todo,.todo-spalte{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-content:start;min-width:0}
+.zwei{display:grid;gap:var(--s5);grid-template-columns:minmax(0,1fr);min-width:0}
+@container (min-width:820px){.zwei{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.tleiste{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.tleiste button{display:grid;justify-items:center;align-content:start;gap:2px;padding:8px 2px;min-height:86px;border:0;border-radius:18px;background:var(--card);color:var(--fg);cursor:pointer}
+.tleiste small{font-size:var(--t-fuss);color:var(--muted)}
+.tleiste b{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tleiste .sk,.sk{font-style:normal;display:grid;place-items:center;min-width:28px;height:21px;padding:0 5px;border-radius:7px;background:var(--k);font-size:12px;font-weight:700;color:oklch(from var(--k) calc((0.72 - l) * 1000) 0 0)}
+.tleiste .sk.leerk{background:none}
+.tleiste .pk{display:flex;gap:3px;height:6px;align-items:center}
+.tleiste .pk i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.tleiste button[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-mint)}
+.tleiste button[aria-pressed="true"] small{color:inherit}
+.tleiste button[aria-pressed="true"] .pk i{background:currentColor}
+.kacheln{display:grid;gap:var(--s2);grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.schmal .kacheln{display:flex;overflow-x:auto;margin:0 calc(-1 * var(--s4));padding:0 var(--s4);scrollbar-width:none}
+.schmal .kacheln::-webkit-scrollbar{display:none}
+.schmal .kachel{flex:0 0 116px}
+.kachel{display:grid;grid-template-columns:auto 1fr;gap:10px var(--s2);align-items:center;padding:var(--s3);border:0;border-radius:18px;background:var(--card);color:var(--fg);text-align:left;cursor:pointer;min-width:0}
+.kachel:active{transform:scale(.97)}
+.kachel b{font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+.kachel .kname{grid-column:1/-1;font-size:var(--t-sub);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kreis{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--k);color:#fff}
+.kreis svg{width:18px;height:18px}
+details.klapp{background:var(--card);border-radius:var(--r-karte);overflow:hidden}
+details.klapp summary{display:flex;align-items:center;gap:var(--s2);min-height:52px;padding:0 var(--s4);cursor:pointer;font-weight:650;list-style:none}
+details.klapp summary::-webkit-details-marker{display:none}
+details.klapp summary .zahl{color:var(--muted);font-weight:500;flex:1}
+details.klapp summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s ease;margin:-4px 6px 0 0}
+details.klapp[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+
+/* Termine: eine weiße Karte je Tag */
+.tkarte{background:var(--card)}
+.tkarte.heute{box-shadow:none}
+.tkarte.heute h2{color:var(--rot)}
+.tkarte ul.liste{background:none;border-radius:0;margin:0 calc(-1 * var(--s1))}
+.tkarte ul.liste>li.jetzt::before{position:static;height:2px;background:var(--rot)}
+.tkarte ul.liste>li.jetzt+li::before{display:none}
+.tkarte .leer{padding:var(--s1)}
+.tkarte .termin{box-shadow:inset 4px 0 0 var(--k,var(--accent));border-radius:4px}
+.tagraster>details.zu{background:var(--card);border-radius:var(--r-karte);padding:0 var(--s3)}
+
+/* Monat: ruhige Fläche, heute hervorgehoben */
+.mtag{box-shadow:none;border-radius:14px}
+.mtag.heute{background:var(--mint-dim)}
+
+/* Schichten: Tage ganz in der Farbe der Schicht */
+.schichtmonat .stag{border-radius:14px}
+.schichtmonat .stag.belegt,.schichtmonat .stag.vorbei.belegt{background:var(--k);box-shadow:none;color:oklch(from var(--k) calc((0.72 - l) * 1000) 0 0)}
+.schichtmonat .stag.belegt .mnr,.schichtmonat .stag.belegt .szeit{color:inherit}
+.schichtmonat .stag.belegt .skurz{background:none;font-size:18px;color:inherit}
+.schmal .schichtmonat .stag.belegt .szeit{display:block;font-size:11px}
+.schichtmonat .stag.vorbei:not(.belegt){background:var(--card)}
+.schichtmonat .stag.vorbei>*{filter:none;opacity:1}
+.schichtmonat .stag.vorbei{opacity:.62}
+.schichtmonat .stag.heute,.schichtmonat .stag.heute.belegt{box-shadow:inset 0 0 0 2.5px var(--rot)}
+.schichtmonat .stag.heute .mnr{background:var(--rot);color:#fff}
+
+/* Notizen als Pinnwand */
+.pillen{margin-top:0}
+.pillen.rollen{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.pillen.rollen::-webkit-scrollbar{display:none}
+.pillen.rollen .pille{flex:none}
+.pille{background:var(--card);min-height:40px;padding:0 14px}
+.pille:has(.pfeil-runter){padding-right:10px}
+.nsuche{background:var(--card)}
+#n-listen{margin-top:calc(-1 * var(--s3))}
+.pinnwand{display:flex;gap:var(--s3);align-items:flex-start}
+.pinnwand .nliste{flex:1 1 0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);background:none;box-shadow:none;border-radius:0;overflow:visible}
+.schmal .pinnwand,.schmal .pinnwand .nliste{gap:10px}
+.nrow{border-radius:var(--r-karte)}
+.nrow .nrow-zeile{padding:var(--s3) 14px;gap:6px;min-height:0;border-radius:var(--r-karte);background:var(--card);justify-content:flex-start}
+#rahmen:not(.schmal) .nrow .nrow-zeile{padding-right:14px}
+.nrow-zeile::before{display:none}
+.nrow-farbe .nrow-zeile{box-shadow:none;background:color-mix(in srgb,var(--nf) 20%,var(--card))}
+.nrow .nrow-titel{align-items:flex-start}
+.nrow .nrow-titel>span:first-child{white-space:normal;flex:1;overflow-wrap:anywhere}
+.nvor{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:var(--t-sub);line-height:1.35;color:var(--fg);min-width:0}
+.nvor .nz{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nvor .nz.kopf{font-weight:650}
+.ncheck{display:flex;gap:8px;min-width:0}
+.ncheck>span{overflow-wrap:anywhere;min-width:0}
+.ncheck i{flex:none;width:16px;height:16px;margin-top:2px;border:1.5px solid var(--muted);border-radius:4px;display:grid;place-items:center}
+.ncheck i svg{width:12px;height:12px}
+.ncheck.ok{color:var(--muted);text-decoration:line-through}
+.ncheck.ok i{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-mint)}
+.ntab{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,auto));border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:var(--t-fuss);background:color-mix(in srgb,var(--card) 70%,transparent)}
+.ntab>span{padding:4px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-top:1px solid var(--line);min-height:26px}
+.nbild{display:block;border-radius:10px;overflow:hidden;background:var(--fill);min-height:72px}
+.nbild img{display:block;width:100%;max-height:220px;object-fit:cover}
+.nbild.fehlt{display:grid;place-items:center;min-height:40px;font-size:var(--t-klein);color:var(--muted)}
+.nfuss{display:flex;align-items:center;gap:6px;font-size:var(--t-klein);color:var(--muted);min-height:20px}
+.nrow .nrow-mehr{top:auto;bottom:4px;margin:0;right:4px}
+#rahmen:not(.schmal) .nrow .nrow-av{margin-right:30px}
+
+/* Projekte: Banner in der Projektfarbe */
+.praster{margin:0}
+.pkarte{padding:0;gap:0;border-radius:24px;overflow:hidden;box-shadow:none}
+.pbanner{position:relative;display:flex;align-items:center;height:88px;padding-left:22%;overflow:hidden;color:rgba(255,255,255,.88);background:linear-gradient(100deg,color-mix(in srgb,var(--b) 62%,#fff),var(--b) 45%,color-mix(in srgb,var(--b) 74%,#000))}
+.pbanner::before{content:"";position:absolute;left:7%;top:-20px;width:44%;height:70%;border-radius:22px;background:rgba(255,255,255,.14)}
+.pbanner>svg{width:56px;height:56px;position:relative}
+.pbanner.gross{height:132px;border-radius:24px}
+.pbanner.gross::before{height:88%}
+.pring{position:absolute;right:20px;bottom:16px;width:72px;height:72px;display:grid;place-items:center}
+.pring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.pring circle{fill:none;stroke:rgba(255,255,255,.32);stroke-width:5}
+.pring .voll{stroke:#fff}
+.pring b{position:relative;color:#fff;font-size:16px}
+.pinnen .wer-av.klein{width:26px;height:26px;font-size:13px}
+.pinnen .notiz-pin svg{width:18px;height:18px}
+.pinnen{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:var(--s4)}
+.part{font-size:var(--t-fuss);font-weight:600;padding:3px 11px;border-radius:var(--r-voll);background:color-mix(in srgb,var(--b) 16%,transparent)}
+.pbis{margin-left:auto}
+.pstand{font-size:var(--t-sub)}
+.pnaechst{font-size:var(--t-sub);color:var(--muted);background:var(--card2);border-radius:12px;padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pseite .ptitel{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;padding:0 var(--s1)}
+.pseite .meta .chip{background:var(--card);color:var(--fg);padding:5px 13px;font-size:var(--t-sub)}
+.pteile{display:grid;gap:var(--s5);grid-template-columns:minmax(0,1fr)}
+@container (min-width:900px){.pteile{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.vorlagen label{-webkit-tap-highlight-color:transparent;display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s3);border-radius:14px;cursor:pointer;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:var(--s2)}
+.vorlagen label:has(:checked){box-shadow:inset 0 0 0 2px var(--accent)}
+.vorlagen label:has(:focus-visible){outline:3px solid var(--focus)}
+.vorlagen input{position:absolute;opacity:0}
+.vorlagen .punkt{width:14px;height:14px}
+.vorlagen small{display:block;color:var(--muted);font-size:var(--t-fuss)}
 `;
 
 const HAKEN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1333,6 +1498,13 @@ const HAKEN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7
 const PERSON_FARBEN = ["#0064c8", "#c23d00", "#1d7a36", "#b0007a", "#5b5bd6"];
 const PERSON_GEMEINSAM = "#8040a6";
 const ICON = {
+  schichten: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M12 10.5v3.2l2.2 1.3"/></svg>`,
+  liste: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h8M4 15h8M15 8l2 2 4-4M15 15l2 2 4-4"/></svg>`,
+  stern: `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>`,
+  rolle: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="14" height="5" rx="1.5"/><path d="M18 6.5h2.5V12H12v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/></svg>`,
+  drucker3d: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>`,
+  blume: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-8M12 12c0-4 2.500-7 7-7 0 4.500-3 7-7 7zM12 15c0-3-2-5.500-6.500-5.500C5.500 13 8 15 12 15zM7 20h10"/></svg>`,
+  koffer: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2.5"/><path d="M9 7V4.500h6V7M9 11v5M15 11v5"/></svg>`,
   projekte: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8a2.5 2.5 0 0 1 2.5-2.5h3.4l2 2.3H18A2.5 2.5 0 0 1 20.5 10.3V16.5A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M9 13.4l2.1 2.1 4-4"/></svg>`,
   runter: `<svg class="pfeil-runter" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`,
   kopie: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>`,
@@ -1376,6 +1548,26 @@ const ICON = {
 // „| a | b |“ Tabellenzeile, **fett**. Die erste Zeile ist der Titel.
 // „🖼 Bild · 0123456789ab“ und „✏️ Zeichnung · …“ nennen ein Bild aus der Kalender-App; die Datei kommt über /api/planer/bild.
 const NOTIZ_BILD = /^(🖼\ufe0f? Bild|✏\ufe0f? Zeichnung)(?: \(nur in der App\))? · ([0-9a-f]{12})\s*$/u;
+// Dieselben Vorlagen wie in der Kalender-App (ProjektLogik.kt). Zahl = Tage vor dem Zieldatum.
+const PROJEKT_VORLAGEN = [
+  { name: "Renovierung", art: "Renovierung", unter: "12 Schritte in 3 Abschnitten", farbe: "#e8823a", teile: [
+    ["Vorbereiten", ["Ausmessen und Skizze machen", "Farben und Material aussuchen", "Material einkaufen", "Möbel ausräumen oder abdecken"]],
+    ["Ausführen", ["Abkleben", "Löcher spachteln und schleifen", "Grundieren", "Erster Anstrich", "Zweiter Anstrich"]],
+    ["Einräumen", ["Abdeckung entfernen und putzen", "Möbel zurückstellen", "Reste wegbringen"]]] },
+  { name: "3D-Druck", art: "3D-Druck", unter: "Zeichnen, drucken, nacharbeiten", farbe: "#8e55e8", teile: [
+    ["Entwurf", ["Maße nehmen", "Modell zeichnen oder suchen", "Filament auswählen"]],
+    ["Drucken", ["Testdruck", "Maße prüfen und anpassen", "Teile drucken"]],
+    ["Fertig machen", ["Nacharbeiten", "Zusammenbauen"]]] },
+  { name: "Garten", art: "Garten", unter: "Planen und pflanzen, Gießen als Wiederholung", farbe: "#2fa877", teile: [
+    ["Planen", ["Beet oder Kübel ausmessen", "Pflanzen nach Standort aussuchen", "Erde und Pflanzen kaufen"]],
+    ["Pflanzen", ["Boden vorbereiten", "Einpflanzen", "Angießen"]],
+    ["Pflegen", [["Gießen", { art: "tag", alle: 3 }], "Düngen", "Zurückschneiden"]]] },
+  { name: "Umzug / Reise", art: "Reise", unter: "Packliste, Fristen rückwärts vom Zieldatum", farbe: "#2f6fe8", teile: [
+    ["Organisieren", [["Unterkunft und Anreise klären", 30], ["Ausweise und Unterlagen prüfen", 21], ["Urlaub oder Helfer abstimmen", 21], ["Post und Adressen regeln", 14]]],
+    ["Packen", [["Packliste schreiben", 7], ["Fehlendes besorgen", 5], ["Koffer oder Kisten packen", 2]]],
+    ["Kurz vorher", [["Wohnung vorbereiten, Müll rausbringen", 1], ["Geräte aus, Fenster zu", 0]]]] },
+  { name: "Leer", art: "", unter: "Nur Name und Schritte", farbe: "#8a8f99", teile: [] },
+];
 const PROJEKT_STATUS = [["aktiv", "Aktiv"], ["pausiert", "Pausiert"], ["fertig", "Fertig"]];
 const NOTIZ_FARBEN = [["Rot", "#ff3b30"], ["Orange", "#ff9500"], ["Gelb", "#ffcc00"], ["Grün", "#34c759"], ["Türkis", "#00c7be"], ["Blau", "#007aff"], ["Lila", "#af52de"], ["Grau", "#8e8e93"]];
 function notizZeileLesen(z) {
@@ -1467,15 +1659,17 @@ class PlanerPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._daten = null;
-    this._ansicht = "heute";
+    this._ansicht = "woche";
     this._kalAnsicht = "monat";
+    this._merk = {};
     this._filter = "ich";
     this._fehler = "";
     this._tasten = (e) => this._taste(e);
     try {
-      this._ansicht = localStorage.getItem("planer.ansicht") || "heute";
-      if (this._ansicht === "demnaechst") this._ansicht = "heute";
-      this._kalAnsicht = localStorage.getItem("planer.kalansicht") || "monat";
+      // Seit 0.19 gibt es die Reiter der Kalender-App. Die alten Werte werden einmal übernommen und bleiben unverändert stehen.
+      const alt = localStorage.getItem("planer.ansicht"), altKal = localStorage.getItem("planer.kalansicht");
+      this._geheZu(localStorage.getItem("planer.reiter") || (alt === "woche" ? `woche:${altKal || "monat"}` : alt === "heute" || alt === "eingang" || alt === "demnaechst" ? "todo" : alt) || "woche:monat");
+      this._altWoche = !localStorage.getItem("planer.reiter") && altKal === "woche";
       this._eListe = localStorage.getItem("planer.eliste") || "";
       this._filter = localStorage.getItem("planer.filter") || "ich";
       this._bereich = localStorage.getItem("planer.bereich") || "";
@@ -1650,35 +1844,28 @@ class PlanerPanel extends HTMLElement {
     const h = this._tag;
     const alle = this._sichtbar();
     const offen = alle.filter((a) => a.status === "offen");
-    const zaehler = {
-      heute: offen.filter((a) => (a.datum ? a.datum <= h : !this._projektVon(a))).length,
-      eingang: offen.length,
-      woche: offen.filter((a) => a.datum && a.datum >= iso(montag(new Date())) && a.datum <= iso(plusTage(montag(new Date()), 6))).length,
-      notizen: this._notizenSichtbar().length,
-      projekte: this._projekteSichtbar().filter((p) => p.status === "aktiv").length,
-      einkauf: (this._eArtikel && this._eArtikel.liste === this._eListeId() ? this._eArtikel.items.filter((x) => !x.erledigt).length : 0),
-    };
-    const tabs = [["heute", "Heute"], ["woche", "Kalender"]];
-    tabs.push(["projekte", "Projekte"], ["notizen", "Notizen"]);
-    if (this._ansicht === "eingang" || this._ansicht === "demnaechst") this._ansicht = "heute";
-    if ((d.einkauf_listen || []).length) tabs.push(["einkauf", "Einkauf"]);
-    if (this._ansicht === "einkauf" && !(d.einkauf_listen || []).length) this._ansicht = "heute";
+    // Am Handy zeigte „Woche“ bis 0.18 drei Tage, das heißt jetzt „3 Tage“
+    if (this._altWoche) { this._altWoche = false; if (schmal && this._kalAnsicht === "woche") this._kalAnsicht = "drei"; }
+    if (this._ansicht === "einkauf" && !(d.einkauf_listen || []).length) this._ansicht = "todo";
+    if (!["heute", "woche", "todo", "einkauf", "notizen", "projekte"].includes(this._ansicht)) this._ansicht = "todo";
+    const haupt = this._haupt();
+    const tabs = [["kalender", "Kalender", ICON.woche], ["schichten", "Schichten", ICON.schichten], ["planer", "Planer", ICON.liste], ...(d.admin ? [["optionen", "Optionen", ICON.regler]] : [])];
     const heuteD = new Date();
     const einkauf = this._ansicht === "einkauf";
     const notizen = this._ansicht === "notizen";
     const projekte = this._ansicht === "projekte";
     const projekt = projekte ? this._projekt() : null;
     const neuName = einkauf ? "Artikel" : notizen ? "Notiz" : projekt ? "Schritt" : projekte ? "Projekt" : "Aufgabe";
-    const tabName = (tabs.find(([k]) => k === this._ansicht) || tabs[0])[1];
-    const pillen = this._pillenHtml();
     const eListen = d.einkauf_listen || [];
-    const eName = einkauf && eListen.length > 1 ? (eListen.find((l) => l.id === this._eListeId()) || {}).name || "" : "";
-    const eingabeSichtbar = !schmal || this._eingabeOffen;
+    const kopf = this._kopfText(einkauf && eListen.length > 1 ? (eListen.find((l) => l.id === this._eListeId()) || {}).name || "" : "");
+    const tabName = kopf.titel;
+    const pillen = this._pillenHtml();
+    const eingabeSichtbar = haupt !== "schichten" && (!schmal || this._eingabeOffen);
     const kannTermin = (d.kalender || []).some((k) => k.schreiben);
 
     // Am Desktop sitzen die Reiter in der Kopfzeile, am Handy unten als Leiste
     const tabsHtml = `<nav class="tabs" aria-label="Ansichten">
-        ${tabs.map(([k, t]) => `<button type="button" data-ansicht="${k}" data-fokus="t-${k}" ${this._ansicht === k ? 'aria-current="page"' : ""}>${(k === "eingang" ? ICON.aufgaben : ICON[k]) || ""}<span>${t}</span><span class="zahl ${!zaehler[k] ? "null" : ""}" aria-label="${zaehler[k]} ${k === "notizen" ? (zaehler[k] === 1 ? "Notiz" : "Notizen") : k === "projekte" ? "aktiv" : "offen"}">${zaehler[k]}</span></button>`).join("")}
+        ${tabs.map(([k, t, i]) => `<button type="button" ${k === "optionen" ? 'data-aktion="einstellungen" aria-haspopup="dialog"' : `data-haupt="${k}"`} data-fokus="t-${k}" ${haupt === k ? 'aria-current="page"' : ""}>${i}<span>${t}</span></button>`).join("")}
       </nav>`;
     this._gerust(schmal);
     const neueAnsicht = this._zuletzt !== this._ansicht || (this._ansicht === "woche" && this._zuletztKal !== this._kalAnsicht);
@@ -1687,10 +1874,11 @@ class PlanerPanel extends HTMLElement {
     <div class="kompakt-kopf" aria-hidden="true">${esc(tabName)}</div>
     <div class="wrap">
       <header>
-        ${this._menuKnopf()}
+        ${kopf.zurueck ? `<button type="button" class="rund" data-aktion="zurueck" data-fokus="p-zurueck" aria-label="Zurück">${ICON.zurueck}</button>` : this._menuKnopf()}
         <div class="titel-block">
           <h1>${esc(tabName)}</h1>
-          <span class="datum">${schmal ? WT_KURZ[wt(heuteD)] + "." : WOCHENTAGE[wt(heuteD)]}, ${heuteD.getDate()}. ${MONATE[heuteD.getMonth()]}${eName ? ` · ${esc(eName)}` : ""}</span>
+          ${schmal && kopf.weg ? `<button type="button" class="datum zuheute" ${kopf.weg} data-fokus="zuheute">${kopf.unter ? `${esc(kopf.unter)} · ` : ""}<b>Zu heute</b></button>`
+            : `<span class="datum">${esc(kopf.unter || `${schmal ? WT_KURZ[wt(heuteD)] + "." : WOCHENTAGE[wt(heuteD)]}, ${heuteD.getDate()}. ${MONATE[heuteD.getMonth()]}`)}</span>`}
         </div>
         ${schmal ? "" : tabsHtml}
         <div class="rechts">
@@ -1699,6 +1887,7 @@ class PlanerPanel extends HTMLElement {
           ${this._kopfEintraege().length ? `<button type="button" class="rund" data-aktion="kopf-menue" data-fokus="kopf-menue" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Aktionen${this._bereich && this._bereichFilterAn() ? `, Bereichsfilter aktiv: ${esc(this._bereich)}` : ""}" title="Weitere Aktionen">${ICON.mehr}${this._bereich && this._bereichFilterAn() ? '<span class="filter-punkt" aria-hidden="true"></span>' : ""}</button>` : ""}
         </div>
       </header>
+      ${this._unterkopf(haupt)}
       ${pillen}
 
       <form class="schnell" id="schnellform" autocomplete="off" ${eingabeSichtbar ? "" : "hidden"}>
@@ -1706,11 +1895,11 @@ class PlanerPanel extends HTMLElement {
         <div class="eingabe">
           <input id="schnell" data-fokus="schnell" placeholder="${einkauf ? "Artikel, z. B. Milch, 2 Liter" : notizen ? "Neue Notiz, z. B. Ideen fürs Wochenende" : projekt ? "Neuer Schritt, z. B. Samstag Wände streichen" : projekte ? "Neues Projekt, z. B. Bad renovieren" : schmal ? "Neue Aufgabe" : "Neue Aufgabe, z. B. morgen 15 Uhr !1 Filament bestellen #werkstatt"}" aria-describedby="vorschau tipp" enterkeyhint="done">
           <button class="knopf primaer" type="submit" aria-label="${neuName} hinzufügen">${ICON.plus}${schmal ? "" : "Hinzufügen"}</button>
-          ${schmal || notizen || projekte ? "" : `<button class="knopf" type="button" data-aktion="erweitert" title="Aufgabe mit allen Einstellungen anlegen">${ICON.regler}Erweitert</button>
+          ${projekte && !projekt && !schmal ? `<button class="knopf" type="button" data-aktion="projekt-neu" title="Projekt mit fertigen Schritten anlegen">${ICON.projekte}Mit Vorlage</button>` : ""}${schmal || notizen || projekte || einkauf ? "" : `<button class="knopf" type="button" data-aktion="erweitert" title="Aufgabe mit allen Einstellungen anlegen">${ICON.regler}Erweitert</button>
           ${kannTermin ? `<button class="knopf" type="button" data-aktion="termin" title="Termin in den Kalender eintragen">${ICON.termin}Termin</button>` : ""}`}
         </div>
         ${schmal ? `<div class="zusatz">
-          ${notizen || projekte ? "" : `<button class="knopf text" type="button" data-aktion="erweitert">${ICON.regler}Erweitert</button>
+          ${notizen || projekte || einkauf ? "" : `<button class="knopf text" type="button" data-aktion="erweitert">${ICON.regler}Erweitert</button>
           ${kannTermin ? `<button class="knopf text" type="button" data-aktion="termin">${ICON.termin}Termin</button>` : ""}`}
           <button class="rund" type="button" data-aktion="eingabe-zu" aria-label="Eingabe schließen" title="Schließen" style="margin-left:auto;box-shadow:none">${ICON.zu}</button>
         </div>` : ""}
@@ -1722,7 +1911,7 @@ class PlanerPanel extends HTMLElement {
 
       <main id="inhalt">${this._ansichtHtml(alle, offen)}</main>
     </div>
-    ${schmal && !this._eingabeOffen && !(this._ansicht === "woche" && this._kalAnsicht === "schichten") ? `<button type="button" class="fab" data-aktion="neu" data-fokus="fab" aria-label="${neuName} hinzufügen">${ICON.plus}</button>` : ""}`;
+    ${schmal && !this._eingabeOffen && haupt !== "schichten" ? `<button type="button" class="fab" data-aktion="neu" data-fokus="fab" aria-label="${haupt === "kalender" && kannTermin ? "Termin" : neuName} hinzufügen">${ICON.plus}</button>` : ""}`;
     if (neueAnsicht) this._app.querySelector("main")?.classList.add("einblenden");
 
     const s = root.getElementById("schnell");
@@ -1738,6 +1927,155 @@ class PlanerPanel extends HTMLElement {
       if (el) el.focus();
       if (el?.id === "n-suche") { try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* egal */ } }
     }
+  }
+
+  // ---------- Aufbau wie in der Kalender-App: Kalender | Schichten | Planer | Optionen ----------
+  _haupt() {
+    if (this._ansicht === "heute") return "kalender";
+    return this._ansicht !== "woche" ? "planer" : this._kalAnsicht === "schichten" ? "schichten" : "kalender";
+  }
+  _ort() { return this._ansicht === "woche" ? `woche:${this._kalAnsicht}` : this._ansicht; }
+  _geheZu(ort) {
+    const [a, k] = String(ort).split(":");
+    this._ansicht = a;
+    if (a === "woche") this._kalAnsicht = ["monat", "woche", "drei", "schichten"].includes(k) ? k : "monat";
+    if (this._haupt() !== "schichten") this._merk[this._haupt()] = this._ort();
+  }
+  // Überschrift und Zeile darunter; „weg“ = Attribut des Knopfs, der zu heute zurückführt
+  _kopfText(eName) {
+    const jetzt = new Date();
+    const monat = (d) => `${MONATE[d.getMonth()]}${d.getFullYear() !== jetzt.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
+    const istMonat = (d) => d.getMonth() === jetzt.getMonth() && d.getFullYear() === jetzt.getFullYear();
+    if (this._ansicht === "heute") return { titel: "Termine" };
+    if (this._ansicht === "woche") {
+      if (this._kalAnsicht === "monat") { const d = this._mStart || jetzt; return { titel: monat(d), weg: istMonat(d) ? "" : 'data-monat="0"' }; }
+      if (this._kalAnsicht === "schichten") { const d = this._sStart || jetzt; return { titel: monat(d), unter: "Schichten", weg: istMonat(d) ? "" : 'data-schicht="0"' }; }
+      const drei = this._kalAnsicht === "drei";
+      const a = drei ? this._w3Start || ausIso(heute()) : montag(this._wStart || ausIso(heute()));
+      const e = plusTage(a, drei ? 2 : 6);
+      const tag = (d, mitMonat) => `${d.getDate()}.${mitMonat ? ` ${MONATE[d.getMonth()].slice(0, 3)}.` : ""}`;
+      const unter = `KW ${+kw(a).slice(6)}${this._narrow ? "" : ` · ${tag(a, a.getMonth() !== e.getMonth())} – ${tag(e, true)}`}`;
+      return { titel: monat(e), unter, weg: iso(a) === iso(drei ? ausIso(heute()) : montag(jetzt)) ? "" : 'data-woche="0"' };
+    }
+    if (this._ansicht === "projekte" && this._projekt()) return { titel: "Projekt", unter: "Planer", zurueck: true };
+    if (this._ansicht === "todo" && this._todoListe !== undefined) return { titel: this._listenName(this._todoListe), unter: "Liste", zurueck: true };
+    return { titel: "Planer", unter: eName };
+  }
+  // Zweite Zeile: Umschalter der Ansichten, im Kalender und bei den Schichten mit Blättern
+  _unterkopf(haupt) {
+    const d = this._daten;
+    const seg = (label, teile) => `<div class="seg" role="group" aria-label="${label}">${teile.map(([attr, text, an, f]) => `<button type="button" ${attr} data-fokus="u-${esc(f)}" aria-pressed="${an}">${esc(text)}</button>`).join("")}</div>`;
+    const jetzt = new Date();
+    const istMonat = (x) => !x || (x.getMonth() === jetzt.getMonth() && x.getFullYear() === jetzt.getFullYear());
+    let links = "", navi = "";
+    if (haupt === "schichten") {
+      const plaene = d.schichten || {}, p = this._schichtPerson();
+      const andere = d.personen.filter((x) => x.id !== d.ich && plaene[x.id]);
+      if (andere.length) links = seg("Wessen Schichten", [
+        ['data-filter="ich"', "Ich", p === d.ich, "ich"],
+        ...andere.map((x) => [`data-filter="${esc(x.id)}"`, x.name.split(" ")[0], p === x.id, x.id]),
+        ['data-filter="alle"', "Gemeinsam", p === null, "alle"]]);
+      navi = this._kalNavi("schicht", "Heute", istMonat(this._sStart), "Monat wechseln");
+    } else if (haupt === "kalender") {
+      const ort = this._ort();
+      links = seg("Kalenderansicht", [["woche:monat", "Monat"], ["woche:woche", "Woche"], ["woche:drei", "3 Tage"], ["heute", "Termine"]].map(([k, t]) => [`data-geh="${k}"`, t, ort === k, k]));
+      if (ort === "woche:monat") navi = this._kalNavi("monat", "Heute", istMonat(this._mStart), "Monat wechseln");
+      else if (ort !== "heute") navi = this._kalNavi("woche", "Heute", !this._kopfText("").weg, "Zeitraum wechseln");
+    } else {
+      if ((this._ansicht === "projekte" && this._projekt()) || (this._ansicht === "todo" && this._todoListe !== undefined)) return "";
+      links = seg("Planer", [["todo", "Aufgaben"], ...((d.einkauf_listen || []).length ? [["einkauf", "Einkauf"]] : []), ["notizen", "Notizen"], ["projekte", "Projekte"]].map(([k, t]) => [`data-geh="${k}"`, t, this._ansicht === k, k]));
+    }
+    return `<div class="unterkopf">${links}${navi}</div>`;
+  }
+
+  // ---------- Aufgaben wie in der App: Wochenleiste, Wichtig, Listen, Heute, Demnächst ----------
+  _listenName(b) { return b ? b[0].toUpperCase() + b.slice(1) : "Ohne Liste"; }
+  _listenFarbe(b) { return b ? bereichFarbe(b, this._daten.farben) : "#8a8f99"; }
+  // Was eine neue Aufgabe aus der aktuellen Ansicht mitbekommt
+  _neuVorgabe() {
+    if (this._ansicht === "todo" && this._todoListe !== undefined) return { datum: null, ...(this._todoListe ? { bereich: this._todoListe } : {}) };
+    if (this._ansicht === "todo") return { datum: this._todoTag && this._todoTag > heute() ? this._todoTag : heute() };
+    return { datum: this._ansicht === "heute" ? heute() : null };
+  }
+  _mitVorgabe(p) {
+    const v = this._neuVorgabe();
+    return { ...p, datum: p.datum === undefined ? v.datum : p.datum, bereich: p.bereich || v.bereich || "" };
+  }
+  // „Wichtig“ ist einer der Ränge 1 bis 3; jeden gibt es pro Person und Tag nur einmal. null = alle vergeben
+  _freierRang(a, datum) {
+    if (!datum) return a.top || 1;
+    const belegt = new Set(this._daten.aufgaben.filter((x) => x.id !== a.id && x.status === "offen" && x.datum === datum && x.person === a.person).map((x) => x.top));
+    return [a.top, 1, 2, 3].find((r) => r && !belegt.has(r)) || null;
+  }
+  async _stern(a) {
+    if (a.top) return this._aufgabeAendern(a, { top: null }, `${a.titel}: nicht mehr wichtig`);
+    const rang = this._freierRang(a, a.datum);
+    if (!rang) { const t = "Für diesen Tag sind schon drei Aufgaben wichtig."; this._sagen(t); this._hinweis(t); return; }
+    return this._aufgabeAendern(a, { top: rang }, `${a.titel}: wichtig`);
+  }
+  _todoGruppe(id, titel, zahl, inhalt, stern = false) {
+    return `<section class="gruppe" aria-labelledby="td-${id}"><h2 id="td-${id}" class="ttitel">${stern ? `<span class="stern-an">${ICON.stern}</span>` : ""}${esc(titel)}${zahl === null ? "" : ` <span class="zahl">${zahl}</span>`}</h2>${inhalt}</section>`;
+  }
+  _todoHtml(alleRoh) {
+    const h = this._tag;
+    const alle = alleRoh.filter((a) => !(a.projekt && !a.datum && !a.top && this._projektVon(a)));
+    const offen = alle.filter((a) => a.status === "offen");
+    const sort = (l) => this._listeSort(l);
+    const liste = (l, art = "", leer = "") => l.length || art === "neu" ? `<ul class="liste">${l.map((a) => this._zeile(a)).join("")}${art === "neu" ? `<li class="hinzu"><button type="button" data-aktion="neu" data-fokus="hinzu">${ICON.plus}<span>${esc(leer)}</span></button></li>` : ""}</ul>` : `<p class="leer">${esc(leer)}</p>`;
+    const klapp = (id, titel, l) => l.length ? `<details class="klapp" data-klapp="${id}" ${this._klappAuf?.has(id) ? "open" : ""}><summary>${titel} <span class="zahl">${l.length}</span></summary><ul class="liste">${l.slice(0, 50).map((a) => this._zeile(a)).join("")}</ul></details>` : "";
+    const fertig = alle.filter((a) => a.status === "erledigt").sort((a, b) => (b.erledigt_am || "").localeCompare(a.erledigt_am || ""));
+    const wichtig = sort(offen.filter((a) => a.top));
+    if (this._todoListe !== undefined) {
+      const b = this._todoListe, hier = (a) => (a.bereich || "") === b;
+      const w = wichtig.filter(hier), rest = sort(offen.filter((a) => hier(a) && !a.top));
+      return `<div class="todo"><div class="todo-spalte">${w.length ? this._todoGruppe("w", "Wichtig", w.length, liste(w), true) : ""}
+        ${this._todoGruppe("o", "Offen", rest.length, liste(rest, "neu", b ? `Zu ${this._listenName(b)} hinzufügen` : "Aufgabe hinzufügen"))}
+        ${klapp("fertig", "Erledigt", fertig.filter(hier))}</div></div>`;
+    }
+    const tag = this._todoTag && this._todoTag > h ? this._todoTag : h;
+    const ich = this._filter && this._filter !== "ich" && this._filter !== "alle" && this._filter !== GEMEINSAM ? this._filter : this._daten.ich;
+    const woche = `<div class="tleiste" role="group" aria-label="Tag wählen">${[...Array(7)].map((_, i) => {
+      const t = iso(plusTage(ausIso(h), i)), d = ausIso(t), sch = this._schichtAm(t, ich);
+      const n = offen.filter((a) => (i ? a.datum === t : a.datum && a.datum <= t)).length;
+      return `<button type="button" data-ttag="${t}" data-fokus="tt-${t}" aria-pressed="${t === tag}" aria-label="${esc(`${datumText(t)}${sch ? `, ${sch.name}` : ""}, ${n} ${n === 1 ? "Aufgabe" : "Aufgaben"}`)}"><small>${WT_KURZ[wt(d)]}</small><b>${d.getDate()}</b>${sch ? `<i class="sk" style="--k:${sch.farbe}">${esc(sch.kurz)}</i>` : '<i class="sk leerk"></i>'}<span class="pk">${"<i></i>".repeat(Math.min(n, 3))}</span></button>`;
+    }).join("")}</div>`;
+    const zahl = {};
+    for (const a of offen) zahl[a.bereich || ""] = (zahl[a.bereich || ""] || 0) + 1;
+    const namen = [...new Set([...Object.keys(this._daten.farben || {}), ...this._daten.aufgaben.map((a) => a.bereich)].filter(Boolean))]
+      .sort((a, b) => (zahl[a] ? 0 : 1) - (zahl[b] ? 0 : 1) || a.localeCompare(b, "de"));
+    if (zahl[""]) namen.push("");
+    const kacheln = this._todoGruppe("l", "Listen", null, namen.length ? `<div class="kacheln">${namen.map((b) => `<button type="button" class="kachel" data-tliste="${esc(b)}" data-fokus="tl-${esc(b)}" aria-label="${esc(`${this._listenName(b)}, ${zahl[b] || 0} offen`)}"><span class="kreis" style="--k:${this._listenFarbe(b)}">${ICON.liste}</span><b>${zahl[b] || 0}</b><span class="kname">${esc(this._listenName(b))}</span></button>`).join("")}</div>`
+      : '<p class="leer">Noch keine Liste. Schreib zum Beispiel #haushalt in eine Aufgabe.</p>');
+    const wTeil = wichtig.length ? this._todoGruppe("w", "Wichtig", wichtig.length, liste(wichtig), true) : "";
+    const rest = offen.filter((a) => !a.top);
+    const ohne = klapp("ohne", "Ohne Datum", sort(rest.filter((a) => !a.datum))), erl = klapp("fertig", "Erledigt", fertig);
+    let mitte;
+    if (tag !== h) {
+      const l = sort(offen.filter((a) => a.datum === tag));
+      mitte = this._todoGruppe("t", datumText(tag), l.length, liste(l, "neu", "Aufgabe für diesen Tag"));
+    } else {
+      const jetzt = sort(rest.filter((a) => a.datum && a.datum <= h)), dann = sort(rest.filter((a) => a.datum && a.datum > h));
+      const ganz = this._klappAuf?.has("demnaechst") || dann.length <= 7;
+      mitte = this._todoGruppe("h", "Heute", jetzt.length, liste(jetzt, "", offen.length ? "Für heute nichts weiter" : "Alles erledigt"))
+        + (dann.length ? this._todoGruppe("d", "Demnächst", dann.length, liste(ganz ? dann : dann.slice(0, 6)) + (ganz ? "" : `<button type="button" class="knopf text" data-tmehr data-fokus="tmehr">${dann.length - 6} weitere zeigen</button>`)) : "");
+    }
+    if (this._narrow) return `<div class="todo">${woche}${tag !== h ? mitte : ""}${wTeil}${kacheln}${tag === h ? mitte : ""}${ohne}${erl}</div>`;
+    return `<div class="todo">${woche}<div class="zwei"><div class="todo-spalte">${tag !== h ? mitte + wTeil : wTeil + mitte}</div><div class="todo-spalte">${kacheln}${ohne}${erl}</div></div></div>`;
+  }
+  _todoBinden() {
+    const app = this._app;
+    const auf = (this._klappAuf ||= new Set());
+    app.querySelectorAll("[data-ttag]").forEach((b) => b.addEventListener("click", () => { this._todoTag = b.dataset.ttag === this._todoTag ? "" : b.dataset.ttag; this._zeichnen(); }));
+    app.querySelectorAll("[data-tliste]").forEach((b) => b.addEventListener("click", () => {
+      this._todoListe = b.dataset.tliste;
+      this._zeichnen();
+      window.scrollTo?.(0, 0);
+      this._app.querySelector('[data-fokus="p-zurueck"]')?.focus();
+    }));
+    app.querySelector("[data-tmehr]")?.addEventListener("click", () => { auf.add("demnaechst"); this._zeichnen(); });
+    app.querySelectorAll("[data-klapp]").forEach((d) => d.addEventListener("toggle", () => { if (d.open) auf.add(d.dataset.klapp); else auf.delete(d.dataset.klapp); }));
+    app.querySelectorAll("[data-stern]").forEach((b) => b.addEventListener("click", () => { const a = this._finde(b.dataset.stern); if (a) this._stern(a); }));
+    app.querySelectorAll("[data-nordner]").forEach((b) => b.addEventListener("click", () => { this._nOrdner = b.dataset.nordner; this._zeichnen(); }));
   }
 
   // Fester Rahmen: Dialoge und Hinweis bleiben bestehen, nur #app wird neu gezeichnet
@@ -1845,7 +2183,7 @@ class PlanerPanel extends HTMLElement {
   }
   // Personenwahl: runder Knopf in der Kopfzeile (Avatar), öffnet das Auswahl-Menü
   _werKnopf() {
-    if (this._ansicht === "einkauf") return "";
+    if (this._ansicht === "einkauf" || this._haupt() === "schichten") return "";
     const d = this._daten, f = this._filter || "ich";
     const werId = f === "ich" ? d.ich : f === "alle" ? "" : f;
     const inhalt = werId ? this._avatar(werId) : `<span class="wer-av alle" aria-hidden="true">${ICON.personen}</span>`;
@@ -1865,12 +2203,13 @@ class PlanerPanel extends HTMLElement {
     }
     if (v === "notizen") {
       const { ordner, tags } = this._notizFilterListen();
-      if (ordner.length || tags.length) {
-        const t = [this._nOrdner, this._nTag ? `#${this._nTag}` : ""].filter(Boolean).join(" · ") || "Alle Notizen";
-        teile.push(this._pille("notizen", `${this._nOrdner ? ICON.ordner : ""}<span class="pille-text">${esc(t)}</span>`, `Notizen filtern: ${t}. Ändern`, !!(this._nOrdner || this._nTag)));
+      if (ordner.length) {
+        teile.push(`<button type="button" class="pille${this._nOrdner ? "" : " aktiv"}" data-nordner="" data-fokus="no-" aria-pressed="${!this._nOrdner}">Alle</button>`);
+        for (const o of ordner) teile.push(`<button type="button" class="pille${this._nOrdner === o ? " aktiv" : ""}" data-nordner="${esc(o)}" data-fokus="no-${esc(o)}" aria-pressed="${this._nOrdner === o}">${ICON.ordner}<span class="pille-text">${esc(o)}</span></button>`);
       }
+      if (tags.length) teile.push(this._pille("notizen", `<span class="pille-text">${esc(this._nTag ? `#${this._nTag}` : "#Tags")}</span>`, `Notizen nach Tag filtern${this._nTag ? `: #${this._nTag}` : ""}`, !!this._nTag));
     }
-    return teile.length ? `<div class="pillen" role="group" aria-label="Filter">${teile.join("")}</div>` : "";
+    return teile.length ? `<div class="pillen${v === "notizen" ? " rollen" : ""}" role="group" aria-label="Filter">${teile.join("")}</div>` : "";
   }
   _bereichSetzen(b) {
     this._bereich = b;
@@ -1946,7 +2285,7 @@ class PlanerPanel extends HTMLElement {
         ], { titel: "Bereich", tastatur: i?.tastatur }) },
     ] : [];
     // Am PC stehen „Erweitert“ und „Termin“ schon neben der Eingabezeile, deshalb nur am Handy hier.
-    if (v === "heute" && this._narrow) e = [{ text: "Neue Aufgabe mit allen Optionen", icon: ICON.regler, aktion: () => this._erweitert() }, termin];
+    if ((v === "heute" || v === "todo") && this._narrow) e = [{ text: "Neue Aufgabe mit allen Optionen", icon: ICON.regler, aktion: () => this._erweitert() }, termin];
     else if (v === "woche" && this._kalAnsicht === "schichten") {
       const aus = !this._schichtPerson();
       e = [
@@ -1979,7 +2318,7 @@ class PlanerPanel extends HTMLElement {
       }
     }
     // Abschnitt „Filter“: Bereich, Sortierung, Ausblenden
-    if (v === "heute") e.push("-", ...bFilter, ...this._listenEintraege(anker, zurueck));
+    if (v === "heute" || v === "todo") e.push("-", ...bFilter, ...this._listenEintraege(anker, zurueck));
     else if (bFilter.length) e.push("-", ...bFilter);
     e = e.filter(Boolean);
     if (d.admin) e.push("-", { text: "Einstellungen", icon: ICON.einstellungen, aktion: () => this._einstellungen() });
@@ -2057,8 +2396,8 @@ class PlanerPanel extends HTMLElement {
     const topM = (i) => this._menue(anker, [zurueck, "-",
       ...[1, 2, 3].map((r) => ({ text: `Rang ${r}`, icon: `<span class="rang klein">${r}</span>`, radio: true, aktiv: a.top === r,
         aktion: () => this._aufgabeAendern(a, { top: r }, `${a.titel}: Top ${r}`) })),
-      { text: "Keiner", radio: true, aktiv: !a.top, aktion: () => this._aufgabeAendern(a, { top: null }, `${a.titel}: nicht mehr in den Top 3`) },
-    ], o(i, "Top 3"));
+      { text: "Keiner", radio: true, aktiv: !a.top, aktion: () => this._aufgabeAendern(a, { top: null }, `${a.titel}: nicht mehr wichtig`) },
+    ], o(i, "Wichtig"));
     const projektM = (i) => {
       const p = this._projektVon(a);
       const setzen = (ziel, abschnitt) => this._aufgabeAendern(a, { projekt: ziel?.id || null, abschnitt: abschnitt || "" }, ziel ? `${a.titel}: Projekt ${ziel.name}` : `${a.titel}: kein Projekt`);
@@ -2075,7 +2414,7 @@ class PlanerPanel extends HTMLElement {
       { text: a.bereich ? `Bereich: ${gross(a.bereich)}` : "Bereich", icon: a.bereich ? punktIcon(bereichFarbe(a.bereich, d.farben)) : ICON.filter, untermenue: true, aktion: bereichM },
       (d.projekte || []).length ? { text: this._projektVon(a) ? `Projekt: ${this._projektVon(a).name}` : "Projekt", icon: ICON.projekte, untermenue: true, aktion: projektM } : null,
       { text: `Für: ${this._name(a.person)}`, icon: this._avatar(a.person), untermenue: true, aktion: fuerM },
-      fertig ? null : { text: a.top ? `Top 3: Rang ${a.top}` : "Top 3", icon: `<span class="rang klein">${a.top || "3"}</span>`, untermenue: true, aktion: topM },
+      fertig ? null : { text: a.top ? `Wichtig: Rang ${a.top}` : "Wichtig", icon: `<span class="rang klein">${a.top || "3"}</span>`, untermenue: true, aktion: topM },
       "-",
       { text: "Duplizieren", icon: ICON.kopie, aktion: () => this._aufgabeDuplizieren(a) },
       { text: "Bearbeiten …", icon: ICON.stift, aktion: () => this._oeffnen(a) },
@@ -2212,7 +2551,7 @@ class PlanerPanel extends HTMLElement {
 
   // Heute/Demnächst: ausgeblendete #Hashtags/Bereiche herausnehmen und darauf hinweisen
   _ansichtHtml(alle, offen) {
-    if (this._ansicht !== "heute") return this._ansichtInnen(alle, offen);
+    if (this._ansicht !== "heute" && this._ansicht !== "todo") return this._ansichtInnen(alle, offen);
     const set = new Set(this._ausgeblendet());
     if (!set.size) return this._ansichtInnen(alle, offen);
     const weg = (a) => set.has(a.bereich || "") || (a.tags || []).some((t) => set.has(t));
@@ -2258,6 +2597,7 @@ class PlanerPanel extends HTMLElement {
 
   _ansichtInnen(alle, offen) {
     const h = this._tag;
+    if (this._ansicht === "todo") return this._todoHtml(alle);
     if (this._ansicht === "einkauf") return this._einkaufHtml();
     if (this._ansicht === "notizen") return this._notizenHtml();
     if (this._ansicht === "projekte") return this._projekteHtml();
@@ -2488,10 +2828,8 @@ class PlanerPanel extends HTMLElement {
       anzahl[a.id] = (anzahl[a.id] || 0) + 1;
     }
     const stempel = this._stempel;
-    const wer = this._narrow ? "" : ` · ${esc(person === d.ich ? "Meine Schichten" : this._name(person).split(" ")[0])}`;
     return `<section class="gruppe" aria-labelledby="s-titel">
-      ${this._narrow ? this._kalenderUmschalter() : ""}
-      <div class="wkopf"><h2 id="s-titel">${MONATE[monat]} ${jahr}${wer}</h2>${this._narrow ? "" : this._kalenderUmschalter(true)}${this._kalNavi("schicht", "Heute", monat === jetzt.getMonth() && jahr === jetzt.getFullYear(), "Monat wechseln")}</div>
+      <h2 id="s-titel" class="sr">Schichten ${MONATE[monat]} ${jahr}</h2>
       <div class="woche-wrap"><div class="monat schichtmonat" role="grid" aria-labelledby="s-titel">
         ${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((n) => `<div class="mkopf" role="columnheader">${n}</div>`).join("")}
         ${tage.slice(0, zeilen).map((t) => {
@@ -2536,9 +2874,7 @@ class PlanerPanel extends HTMLElement {
       return `<span class="chip"><b>${esc(vorname(p))}</b> ${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ""}</span>`;
     }).join("");
     return `<section class="gruppe" aria-labelledby="s-titel">
-      ${this._narrow ? this._kalenderUmschalter() : ""}
-      <div class="wkopf"><h2 id="s-titel">${MONATE[monat]} ${jahr}${this._narrow ? "" : " · Beide"}</h2>${this._narrow ? "" : this._kalenderUmschalter(true)}${this._kalNavi("schicht", "Heute", monat === jetzt.getMonth() && jahr === jetzt.getFullYear(), "Monat wechseln")}</div>
-      <div class="schicht-wer">${pers.map((p) => `<button type="button" class="knopf klein" data-filter="${esc(p === d.ich ? "ich" : p)}">${esc(vorname(p))} bearbeiten</button>`).join("")}</div>
+      <h2 id="s-titel" class="sr">Schichten ${MONATE[monat]} ${jahr}</h2>
       <div class="woche-wrap"><div class="monat schichtmonat beide" role="grid" aria-labelledby="s-titel">
         ${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((n) => `<div class="mkopf" role="columnheader">${n}</div>`).join("")}
         ${tage.slice(0, zeilen).map((t) => {
@@ -3217,14 +3553,6 @@ class PlanerPanel extends HTMLElement {
     dlg.showModal();
   }
 
-  _kalenderUmschalter(inline) {
-    const v = this._kalAnsicht;
-    return `${inline ? "" : '<div class="kalleiste">'}<div class="seg kalumschalter" role="group" aria-label="Kalenderansicht">
-      <button type="button" data-kal-ansicht="monat" data-fokus="ka-m" aria-pressed="${v === "monat"}">Monat</button>
-      <button type="button" data-kal-ansicht="woche" data-fokus="ka-w" aria-pressed="${v === "woche"}">Woche</button>
-      <button type="button" data-kal-ansicht="schichten" data-fokus="ka-s" aria-pressed="${v === "schichten"}">Schichten</button>
-    </div>${inline ? "" : "</div>"}`;
-  }
   _kalNavi(art, heuteText, istJetzt, label) {
     return `<div class="navi" role="group" aria-label="${label}">
       <button type="button" class="rund" data-${art}="-1" data-fokus="${art}-z" aria-label="${art === "monat" ? "Voriger Monat" : "Vorige Woche"}">${ICON.zurueck}</button>
@@ -3249,8 +3577,7 @@ class PlanerPanel extends HTMLElement {
     const dieserMonat = erster.getMonth(), dieserJahr = erster.getFullYear();
     const zeilen = tage.slice(35).every((t) => ausIso(t).getMonth() !== dieserMonat) ? 35 : 42;
     return `<section class="gruppe" aria-labelledby="m-titel">
-      ${this._narrow ? this._kalenderUmschalter() : ""}
-      <div class="wkopf"><h2 id="m-titel">${MONATE[dieserMonat]} ${dieserJahr}</h2>${this._narrow ? "" : this._kalenderUmschalter(true)}${this._kalNavi("monat", "Heute", dieserMonat === new Date().getMonth() && dieserJahr === new Date().getFullYear(), "Monat wechseln")}</div>
+      <h2 id="m-titel" class="sr">${MONATE[dieserMonat]} ${dieserJahr}</h2>
       <div class="woche-wrap"><div class="monat ${this._mRichtung > 0 ? "rein-r" : this._mRichtung < 0 ? "rein-l" : ""}" role="grid" aria-labelledby="m-titel" style="--zeilen:${zeilen / 7}">
         ${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((n) => `<div class="mkopf" role="columnheader">${n}</div>`).join("")}
         ${tage.slice(0, zeilen).map((t) => {
@@ -3276,7 +3603,7 @@ class PlanerPanel extends HTMLElement {
   _kalPassen() {
     if (this._ansicht !== "woche") return;
     if (this._kalAnsicht === "monat") this._monatPassen();
-    else if (this._kalAnsicht === "woche") this._wochePassen();
+    else if (this._kalAnsicht === "woche" || this._kalAnsicht === "drei") this._wochePassen();
     else return;
     if (!this._kalGroesse) {
       this._kalGroesse = () => { cancelAnimationFrame(this._kalRaf); this._kalRaf = requestAnimationFrame(() => this._kalPassen()); };
@@ -3293,7 +3620,7 @@ class PlanerPanel extends HTMLElement {
     const m = this._app.querySelector(".monat");
     if (!m) return;
     const kompakt = getComputedStyle(m).getPropertyValue("--kompakt").trim() === "1";
-    m.style.height = this._narrow ? `${this._freieHoehe(m) - (this._app.querySelector(".fab") ? 60 : 0)}px` : `${Math.max(520, this._freieHoehe(m))}px`;
+    m.style.height = this._narrow ? `${this._freieHoehe(m)}px` : `${Math.max(520, this._freieHoehe(m))}px`;
     // Ändert sich die Größe später (Schrift geladen, Kopf umgebrochen), neu verteilen
     if (window.ResizeObserver && this._monatRO?.ziel !== m) {
       this._monatRO?.disconnect();
@@ -3345,7 +3672,7 @@ class PlanerPanel extends HTMLElement {
         this._wocheRO.observe(document.documentElement);
         if (this._app.firstElementChild) this._wocheRO.observe(this._app.firstElementChild);
       }
-    } else if (c.classList.contains("drei")) {
+    } else if (this._kalAnsicht === "drei") {
       // Handy, 3 Tage: kein eigener Scrollbereich. Die Seite scrollt, der Tageskopf bleibt oben stehen,
       // und der ganze Zeitraum passt dann genau zwischen Tageskopf und Leiste unten.
       // Unterkante = so weit, wie die Seite höchstens hochscrollt (Abstand unten im Rahmen)
@@ -3391,9 +3718,8 @@ class PlanerPanel extends HTMLElement {
   // Woche wie im Google Kalender: 7 Tage als Spalten (Mo–So), Ganztags-Zeile, Stundenraster
   _wocheHtml(alle) {
     // Handy: 3 Tage ab heute, Wischen und Pfeile blättern um 3 Tage
-    const drei = this._narrow;
+    const drei = this._kalAnsicht === "drei";
     const start = drei ? (this._w3Start || ausIso(heute())) : montag(this._wStart || ausIso(heute()));
-    const k = kw(start);
     const tage = [...Array(drei ? 3 : 7)].map((_, i) => iso(plusTage(start, i)));
     const termine = this._wTermine?.start === iso(start) ? this._wTermine.liste : null;
     if (!termine) this._wocheTermineLaden(start);
@@ -3402,14 +3728,13 @@ class PlanerPanel extends HTMLElement {
     const spanne = `${d0.getDate()}. ${d0.getMonth() !== d7.getMonth() ? MONATE[d0.getMonth()] + " " : ""}– ${d7.getDate()}. ${MONATE[d7.getMonth()]}`;
     const eingang = this._sortiert(alle.filter((a) => a.status === "offen" && !a.datum && !this._projektVon(a)));
     return `<section class="gruppe" aria-labelledby="w-titel">
-      ${this._narrow ? this._kalenderUmschalter() : ""}
-      <div class="wkopf"><h2 id="w-titel">${this._narrow ? `<span class="wmon">${esc(d0.getMonth() !== d7.getMonth() ? `${MONATE[d0.getMonth()].slice(0, 3)}/${MONATE[d7.getMonth()].slice(0, 3)}` : MONATE[d7.getMonth()].slice(0, 3))}</span><span class="zahl">KW ${+k.slice(6)}</span><span class="sr">${esc(spanne)}</span>` : `${esc(spanne)}<span class="zahl">KW ${+k.slice(6)}</span>`}</h2>${this._narrow ? "" : this._kalenderUmschalter(true)}${this._kalNavi("woche", "Heute", drei ? iso(start) === heute() : iso(start) === iso(montag(new Date())), drei ? "Tage wechseln" : "Woche wechseln")}</div>
+      <h2 id="w-titel" class="sr">${esc(spanne)}</h2>
     </section>
-    ${drei ? this._wocheLeiste(tage) : ""}
+    ${drei && this._narrow ? this._wocheLeiste(tage) : ""}
     ${this._wocheRaster(tage, termine || [], aufg)}
     ${termine === null ? `<p class="hinweis" role="status">Termine werden geladen …</p>` : ""}
     ${eingang.length ? `<section class="gruppe" aria-labelledby="ab-titel">
-      <h2 id="ab-titel">Aus dem Eingang einplanen</h2>
+      <h2 id="ab-titel">Ohne Datum: auf einen Tag ziehen</h2>
       <div class="ablage">${eingang.map((a) => `<button type="button" class="wpunkt a" style="--k:${bereichFarbe(a.bereich, this._daten.farben) || "var(--accent)"}" draggable="true" data-ziehen="${a.id}" data-aktion="oeffnen" data-id="${a.id}">${esc(a.titel)}</button>`).join("")}</div>
     </section>` : ""}`;
   }
@@ -3767,7 +4092,7 @@ class PlanerPanel extends HTMLElement {
   }
 
   _wocheBlaettern(n, gewischt) {
-    if (this._narrow) {
+    if (this._kalAnsicht === "drei") {
       this._w3Start = n === 0 ? null : plusTage(this._w3Start || ausIso(heute()), 3 * n);
       this._wRichtung = n;
       this._zeichnen();
@@ -3996,25 +4321,34 @@ class PlanerPanel extends HTMLElement {
   _projektBalken(p, st) {
     return `<span class="pbalken" style="--b:${this._projektFarbe(p)}" aria-hidden="true"><span style="width:${st.prozent}%"></span></span>`;
   }
+  _projektIcon(p) {
+    const a = `${p.art || ""} ${p.name || ""}`.toLowerCase();
+    return /renov|streich|bad|küche/.test(a) ? ICON.rolle : /druck|3d/.test(a) ? ICON.drucker3d : /garten|balkon|pflanz|beet/.test(a) ? ICON.blume : /reise|umzug|urlaub/.test(a) ? ICON.koffer : ICON.projekte;
+  }
   _projekteHtml() {
     const p = this._projekt();
     if (p) return this._projektHtml(p);
     const alle = this._projekteSichtbar();
     const wahl = this._projektStatus || "aktiv";
     const liste = alle.filter((x) => x.status === wahl);
-    const seg = `<div class="seg" role="group" aria-label="Status">${PROJEKT_STATUS.map(([k, t]) => `<button type="button" data-pstatus="${k}" data-fokus="ps-${k}" aria-pressed="${k === wahl}">${t} ${alle.filter((x) => x.status === k).length || ""}</button>`).join("")}</div>`;
+    const seg = `<div class="pillen rollen" role="group" aria-label="Status">${PROJEKT_STATUS.map(([k, t]) => `<button type="button" class="pille${k === wahl ? " aktiv" : ""}" data-pstatus="${k}" data-fokus="ps-${k}" aria-pressed="${k === wahl}">${t} ${alle.filter((x) => x.status === k).length || ""}</button>`).join("")}</div>`;
     if (!liste.length) {
-      const leer = wahl === "aktiv" ? "Noch kein aktives Projekt. Gib oben einen Namen ein, zum Beispiel „Bad renovieren“. Vorlagen mit fertigen Schritten hat die Kalender-App." : wahl === "pausiert" ? "Kein Projekt pausiert." : "Noch kein Projekt fertig.";
-      return `${seg}<p class="leer" style="margin-top:var(--s4)">${this._narrow ? leer.replace("Gib oben einen Namen ein", "Tippe auf das Plus") : leer}</p>`;
+      const leer = wahl === "aktiv" ? "Noch kein aktives Projekt. Vorlagen mit fertigen Schritten gibt es für Renovierung, 3D-Druck, Garten und Reise." : wahl === "pausiert" ? "Kein Projekt pausiert." : "Noch kein Projekt fertig.";
+      return `${seg}<p class="leer">${leer}</p>${wahl === "aktiv" ? `<button type="button" class="knopf primaer" style="justify-self:start" data-aktion="projekt-neu" data-fokus="projekt-neu">${ICON.plus}Neues Projekt</button>` : ""}`;
     }
     return `${seg}<ul class="praster">${liste.map((x) => {
       const schritte = this._projektSchritte(x), st = this._projektStand(x, schritte);
       const naechster = schritte.find((a) => a.status === "offen");
-      return `<li><button type="button" class="pkarte" data-projekt="${x.id}" data-fokus="p-${x.id}">
-        <span class="pkopf"><span class="punkt" style="--b:${this._projektFarbe(x)}" aria-hidden="true"></span><span class="pname">${esc(x.name)}</span>${x.angeheftet ? '<span class="chip">Angeheftet</span>' : ""}${this._avatar(x.person, "klein")}</span>
-        ${this._projektBalken(x, st)}
-        <span class="unter">${st.text}${x.ziel ? ` · bis ${esc(datumText(x.ziel))}` : ""}</span>
-        ${naechster ? `<span class="unter">Als Nächstes: ${esc(naechster.titel)}</span>` : ""}
+      const wann = naechster ? this._wann(naechster) : "";
+      return `<li><button type="button" class="pkarte" data-projekt="${x.id}" data-fokus="p-${x.id}" style="--b:${this._projektFarbe(x)}">
+        <span class="pbanner" aria-hidden="true">${this._projektIcon(x)}</span>
+        <span class="pinnen">
+          <span class="pkopf"><span class="pname">${esc(x.name)}</span>${x.angeheftet ? `<span class="notiz-pin" title="Angeheftet">${ICON.pin}<span class="sr">Angeheftet</span></span>` : ""}${this._avatar(x.person, "klein")}</span>
+          <span class="pkopf">${x.art ? `<span class="part">${esc(x.art)}</span>` : ""}<span class="unter pbis">${x.ziel ? `bis ${esc(datumText(x.ziel))}` : "kein Zieldatum"}</span></span>
+          ${this._projektBalken(x, st)}
+          <span class="pstand">${st.text}</span>
+          ${naechster ? `<span class="pnaechst">Als Nächstes: ${esc(naechster.titel)}${wann ? ` · ${esc(wann)}` : ""}</span>` : ""}
+        </span>
       </button></li>`;
     }).join("")}</ul>`;
   }
@@ -4024,36 +4358,80 @@ class PlanerPanel extends HTMLElement {
     const ohne = schritte.filter((a) => !abschnitte.some((x) => x.id === a.abschnitt));
     const gruppe = (x, liste) => {
       const n = liste.filter((a) => a.status === "erledigt").length;
-      const ziel = this._projektAbschnitt === x.id && x.id;
       return `<section class="gruppe" aria-labelledby="pa-${x.id || "ohne"}">
-        <div class="gkopf"><h2 id="pa-${x.id || "ohne"}">${esc(x.name)} <span class="zahl">${liste.length ? `${n} von ${liste.length}` : ""}</span></h2>
-          ${x.id ? `<button type="button" class="knopf klein" data-pabschnitt="${x.id}" data-fokus="pa-${x.id}" aria-pressed="${!!ziel}" aria-label="Neuen Schritt in ${esc(x.name)} eintragen">${ICON.plus}Schritt</button>` : ""}</div>
-        ${liste.length ? `<ul class="liste">${liste.map((a) => this._zeile(a)).join("")}</ul>` : '<p class="leer">Noch kein Schritt.</p>'}
+        <h2 id="pa-${x.id || "ohne"}" class="ttitel">${esc(x.name)} <span class="zahl">${liste.length ? `${n} von ${liste.length}` : ""}</span></h2>
+        <ul class="liste">${liste.map((a) => this._zeile(a)).join("")}<li class="hinzu"><button type="button" data-pabschnitt="${x.id}" data-fokus="pa-${x.id}" aria-label="Schritt in ${esc(x.name)} hinzufügen">${ICON.plus}<span>Schritt hinzufügen</span></button></li></ul>
       </section>`;
     };
     const status = (PROJEKT_STATUS.find(([k]) => k === p.status) || PROJEKT_STATUS[0])[1];
     const ziel = (p.abschnitte || []).find((x) => x.id === this._projektAbschnitt);
-    return `<div class="pseite">
-      <button type="button" class="knopf text" data-projekt="" data-fokus="p-zurueck">‹ Alle Projekte</button>
-      <div class="tkarte"><h2 class="ptitel"><span class="punkt" style="--b:${this._projektFarbe(p)}" aria-hidden="true"></span>${esc(p.name)}</h2>
-        ${this._projektBalken(p, st)}
-        <div class="meta"><span class="chip">${st.text}</span><span class="chip">${status}</span>${p.art ? `<span class="chip">${esc(p.art)}</span>` : ""}<span class="chip">${esc(this._name(p.person))}</span>${p.ziel ? `<span class="chip ${p.ziel < this._tag && p.status !== "fertig" ? "warn" : ""}">bis ${esc(datumText(p.ziel))}</span>` : ""}</div>
-        ${p.notiz ? `<p class="pnotiz">${esc(p.notiz)}</p>` : ""}
-      </div>
+    const u = 2 * Math.PI * 20;
+    return `<div class="pseite" style="--b:${this._projektFarbe(p)}">
+      <div class="pbanner gross" aria-hidden="true">${this._projektIcon(p)}<span class="pring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" class="voll" stroke-dasharray="${(u * st.prozent) / 100} ${u}"/></svg><b>${st.prozent}%</b></span></div>
+      <h2 class="ptitel">${esc(p.name)}</h2>
+      <div class="meta"><span class="chip">${st.text}</span><span class="chip">${status}</span>${p.ziel ? `<span class="chip ${p.ziel < this._tag && p.status !== "fertig" ? "rot" : ""}">bis ${esc(datumText(p.ziel))}</span>` : ""}${p.art ? `<span class="chip">${esc(p.art)}</span>` : ""}<span class="chip">${esc(this._name(p.person))}</span></div>
+      ${p.notiz ? `<p class="pnotiz">${esc(p.notiz)}</p>` : ""}
       ${ziel ? `<p class="hinweis" role="status">Neue Schritte kommen in „${esc(ziel.name)}“.</p>` : ""}
-      ${ohne.length || !abschnitte.length ? gruppe({ id: "", name: abschnitte.length ? "Ohne Abschnitt" : "Schritte" }, ohne) : ""}
-      ${abschnitte.map((x) => gruppe(x, schritte.filter((a) => a.abschnitt === x.id))).join("")}
+      <div class="pteile">${ohne.length || !abschnitte.length ? gruppe({ id: "", name: abschnitte.length ? "Ohne Abschnitt" : "Schritte" }, ohne) : ""}
+      ${abschnitte.map((x) => gruppe(x, schritte.filter((a) => a.abschnitt === x.id))).join("")}</div>
+      <p class="hinweis">Schritte mit Datum stehen auch im Kalender und unter Aufgaben.</p>
     </div>`;
+  }
+  // Neues Projekt mit Vorlage, gleiche Felder wie in der App
+  _projektNeu() {
+    const dlg = this.shadowRoot.getElementById("wahldlg");
+    const d = this._daten, s = this.shadowRoot.getElementById("schnell");
+    const fuer = this._filter && this._filter !== "ich" && this._filter !== "alle" ? this._filter : d.ich;
+    const listen = [...new Set([...Object.keys(d.farben || {}), ...d.aufgaben.map((a) => a.bereich)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+    dlg.innerHTML = `<form id="pneu">
+      <div class="blatt-kopf">${this._narrow ? '<div class="griff" aria-hidden="true"></div>' : ""}<button type="button" class="knopf text l" id="pn-zu">Abbrechen</button><h2 id="wahl-titel">Neues Projekt</h2><button type="submit" class="knopf text fett r">Anlegen</button></div>
+      <div class="feld"><label for="pn-name">Name</label><input id="pn-name" maxlength="100" required placeholder="z. B. Bad neu fliesen" autocomplete="off"></div>
+      <fieldset class="vorlagen"><legend>Vorlage</legend>${PROJEKT_VORLAGEN.map((v, i) => `<label style="--b:${v.farbe}"><input type="radio" name="pn-v" value="${i}" ${i === PROJEKT_VORLAGEN.length - 1 ? "checked" : ""}><span class="punkt" aria-hidden="true"></span><span><b>${esc(v.name)}</b><small>${esc(v.unter)}</small></span></label>`).join("")}</fieldset>
+      <div class="reihe"><div class="feld"><label for="pn-wer">Für</label><select id="pn-wer">${[...d.personen.map((x) => x.id), GEMEINSAM].map((id) => `<option value="${esc(id)}" ${id === fuer ? "selected" : ""}>${esc(this._name(id))}</option>`).join("")}</select></div>
+        <div class="feld"><label for="pn-ziel">Zieldatum</label><input id="pn-ziel" type="date" min="${heute()}"></div></div>
+      <div class="feld"><label for="pn-liste">Liste der Schritte</label><select id="pn-liste"><option value="">Keine</option>${listen.map((b) => `<option value="${esc(b)}">${esc(this._listenName(b))}</option>`).join("")}</select></div>
+      <p class="fehler" id="pn-fehler" role="alert"></p>
+    </form>`;
+    const $ = (id) => dlg.querySelector(`#${id}`);
+    $("pn-name").value = s?.value.trim() || "";
+    $("pn-zu").addEventListener("click", () => this._zu(dlg));
+    let laeuft = false;
+    $("pneu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("pn-name").value.trim();
+      if (!name || laeuft) return;
+      laeuft = true;
+      const v = PROJEKT_VORLAGEN[+dlg.querySelector("[name=pn-v]:checked").value];
+      const person = $("pn-wer").value, ziel = $("pn-ziel").value || null, bereich = $("pn-liste").value, h = heute();
+      try {
+        const neu = await this._ws({ type: "planer/projekt_speichern", projekt: { name, person, ziel, bereich, art: v.art, farbe: v.farbe, abschnitte: v.teile.map(([n], i) => ({ id: `a${i + 1}`, name: n })) } });
+        this._projektId = neu.id; this._projektAbschnitt = "";
+        let nr = 0;
+        const start = Date.now() / 1000;
+        for (const [i, [, schritte]] of v.teile.entries()) for (const x of schritte) {
+          const [titel, regel] = Array.isArray(x) ? x : [x];
+          // Was vor dem Zieldatum schon vorbei wäre, bleibt ohne Datum statt gleich überfällig zu sein
+          const tag = typeof regel === "object" ? h : typeof regel === "number" && ziel ? iso(plusTage(ausIso(ziel), -regel)) : null;
+          await this._ws({ type: "planer/speichern", aufgabe: { titel, person, bereich, projekt: neu.id, abschnitt: `a${i + 1}`, datum: tag && tag >= h ? tag : null, reihenfolge: start + nr++ / 100, ...(typeof regel === "object" ? { wiederholung: regel } : {}) } });
+        }
+      } catch (err) { laeuft = false; $("pn-fehler").textContent = err.message || "Das hat nicht geklappt."; await this._lesen(); return; }
+      if (s) s.value = "";
+      this._zu(dlg);
+      await this._lesen();
+      this._sagen(`Projekt ${name} angelegt`);
+    });
+    this._wischZu(dlg);
+    dlg.showModal();
+    if (!this._narrow) $("pn-name").focus();
   }
   _projekteBinden() {
     const app = this._app;
     app.querySelectorAll("[data-pstatus]").forEach((b) => b.addEventListener("click", () => { this._projektStatus = b.dataset.pstatus; this._zeichnen(); }));
     app.querySelectorAll("[data-projekt]").forEach((b) => b.addEventListener("click", () => {
-      const war = this._projektId;
       this._projektId = b.dataset.projekt; this._projektAbschnitt = "";
       this._zeichnen();
-      if (war && !this._projektId) this._app.querySelector(`[data-projekt="${CSS_escape(war)}"]`)?.focus();
-      else this._app.querySelector('[data-fokus="p-zurueck"]')?.focus();
+      window.scrollTo?.(0, 0);
+      this._app.querySelector('[data-fokus="p-zurueck"]')?.focus();
     }));
     app.querySelectorAll("[data-pabschnitt]").forEach((b) => b.addEventListener("click", () => {
       this._projektAbschnitt = b.dataset.pabschnitt;
@@ -4137,35 +4515,40 @@ class PlanerPanel extends HTMLElement {
     </section>`;
   }
 
+  // Kurz und rechts in der Zeile: wann etwas dran ist (wie in der App)
+  _wann(a, fertig) {
+    const uhrz = a.uhrzeit || "";
+    if (!a.datum) return uhrz;
+    const d = ausIso(a.datum), n = Math.round((d - ausIso(this._tag)) / 864e5);
+    const datum = n >= -6 && n <= 6 ? WT_KURZ[wt(d)] : `${d.getDate()}.${d.getMonth() + 1}.`;
+    if (!fertig && n < 0) return n === -1 ? "seit gestern" : `seit ${datum}`;
+    // In den Tageskarten und unter „Heute“ steht der Tag schon darüber
+    if (this._ansicht === "heute") return uhrz;
+    const tag = n === 0 ? (uhrz || (this._ansicht === "todo" && !a.top && this._todoListe === undefined) ? "" : "Heute") : n === 1 ? "Morgen" : datum;
+    return [tag, uhrz].filter(Boolean).join(" ");
+  }
   _zeile(a, wiederErledigt = false) {
     const fertig = a.status === "erledigt" || wiederErledigt;
-    const meta = [];
-    const ueberf = !fertig && this._ansicht === "heute" && a.datum && a.datum < this._tag;
-    if (ueberf) {
-      const n = Math.round((ausIso(this._tag) - ausIso(a.datum)) / 864e5);
-      meta.push(`<span class="chip rot">${n <= 1 ? "seit gestern" : `seit ${n} Tagen`}</span>`);
-    } else if (a.datum && this._ansicht !== "heute") meta.push(`<span class="chip ${a.datum < this._tag ? "warn" : ""}">${esc(datumText(a.datum))}</span>`);
-    if (wiederErledigt) meta.push(`<span class="chip mint">nächstes Mal ${esc(datumText(a.datum))}</span>`);
-    if (a.uhrzeit) meta.push(`<span class="chip zeit">${esc(a.uhrzeit)}${this._narrow ? "" : " Uhr"}</span>`);
-    const farbe = bereichFarbe(a.bereich, this._daten.farben);
-    // Kompakt: nur Datum/Uhrzeit und Bereich; alles Weitere im Detail beim Antippen
-    if (a.bereich) meta.push(`<span class="chip" style="--b:${farbe}"><span class="punkt" aria-hidden="true"></span> ${esc(a.bereich)}</span>`);
+    const ueberf = !fertig && a.datum && a.datum < this._tag;
+    const wann = wiederErledigt ? `nächstes Mal ${datumText(a.datum)}` : this._wann(a, fertig);
     const projekt = this._ansicht === "projekte" ? null : this._projektVon(a);
-    if (projekt) meta.push(`<span class="chip" style="--b:${this._projektFarbe(projekt)}"><span class="punkt" aria-hidden="true"></span> ${esc(projekt.name)}</span>`);
-    const morgen = fertig || this._narrow ? "" : `<button type="button" class="knopf klein" data-aktion="morgen" data-id="${a.id}" data-fokus="m-${a.id}" aria-label="${esc(a.titel)} auf morgen verschieben">Morgen</button>`;
-    const mehr = `<button type="button" class="mehr-knopf" data-zmenue="${a.id}" data-fokus="zm-${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen für ${esc(a.titel)}" title="Aktionen (Rechtsklick, lange drücken)">${ICON.mehr}</button>`;
+    const teile = a.teilaufgaben || [];
+    const unter = [projekt?.name, a.bereich && !(this._ansicht === "todo" && this._todoListe) ? this._listenName(a.bereich) : "",
+      teile.length ? `${teile.filter((t) => t.erledigt).length} von ${teile.length}` : ""].filter(Boolean).join(" · ");
     const wer = this._werZeigen(a.person);
-    return `<li class="aufgabe ${ueberf ? "ueberf" : ""} ${a.top && !fertig ? "top" : ""} ${fertig ? "erledigt" : ""} ${a.bereich ? "farbig" : ""}" data-id="${a.id}" ${a.bereich ? `style="--b:${farbe}"` : ""}>
+    return `<li class="aufgabe ${ueberf ? "ueberf" : ""} ${fertig ? "erledigt" : ""}" data-id="${a.id}" style="--b:${a.bereich ? bereichFarbe(a.bereich, this._daten.farben) : "var(--line2)"}">
       <div class="wisch rechts" aria-hidden="true">${ICON.haken}Erledigt</div><div class="wisch links" aria-hidden="true">Verschieben${ICON.pfeil}</div>
       <div class="zeile">
         <button type="button" class="haken" role="checkbox" aria-checked="${fertig}" data-aktion="haken" data-id="${a.id}" data-fokus="h-${a.id}" aria-label="${esc(a.titel)} erledigt">${fertig ? HAKEN : ""}</button>
-        ${a.top && !fertig ? `<span class="rang" aria-label="Top ${a.top}">${a.top}</span>` : ""}
         <button type="button" class="inhalt" data-aktion="oeffnen" data-id="${a.id}" data-fokus="o-${a.id}">
           <span class="titel">${esc(a.titel)}<span class="sr">${wer ? `, für ${esc(this._name(a.person))}` : ""}, bearbeiten</span></span>
-          ${meta.length ? `<span class="meta">${meta.join("")}</span>` : ""}
+          ${unter ? `<span class="unter">${esc(unter)}</span>` : ""}
         </button>
+        ${wann ? `<span class="wann">${esc(wann)}</span>` : ""}
+        ${a.wiederholung ? `<span class="wdh" title="${esc(regelText(a.wiederholung))}">${ICON.wdh}<span class="sr">Wiederholt sich</span></span>` : ""}
         ${wer ? this._avatar(a.person, "zeile-av") : ""}
-        <div class="aktionen">${morgen}${mehr}</div>
+        <button type="button" class="mehr-knopf" data-zmenue="${a.id}" data-fokus="zm-${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen für ${esc(a.titel)}" title="Aktionen (Rechtsklick, lange drücken)">${ICON.mehr}</button>
+        ${fertig ? "" : `<button type="button" class="stern ${a.top ? "an" : ""}" data-stern="${a.id}" data-fokus="s-${a.id}" aria-pressed="${!!a.top}" aria-label="${esc(a.titel)} wichtig" title="${a.top ? "Nicht mehr wichtig" : "Als wichtig markieren"}">${ICON.stern}</button>`}
       </div>
     </li>`;
   }
@@ -4178,9 +4561,10 @@ class PlanerPanel extends HTMLElement {
     if (!s.value.trim() || this._ansicht === "einkauf" || this._ansicht === "notizen" || (this._ansicht === "projekte" && !this._projekt())) { v.innerHTML = ""; return; }
     const p = parse(s.value, this._daten.personen);
     const teile = [];
-    teile.push(`<span class="chip">${esc(p.datum === undefined || p.datum === null ? "Eingang" : datumText(p.datum))}</span>`);
+    if (this._ansicht !== "projekte") Object.assign(p, this._mitVorgabe(p));
+    teile.push(`<span class="chip">${esc(p.datum ? datumText(p.datum) : "ohne Datum")}</span>`);
     if (p.uhrzeit) teile.push(`<span class="chip">${p.uhrzeit} Uhr</span>`);
-    if (p.top) teile.push(`<span class="chip mint">Top ${p.top}</span>`);
+    if (p.top) teile.push(`<span class="chip mint">Wichtig</span>`);
     if (p.bereich) teile.push(`<span class="chip">#${esc(p.bereich)}</span>`);
     if (p.person) teile.push(`<span class="chip">${esc(this._name(p.person))}</span>`);
     if (p.wiederholung) teile.push(`<span class="chip mint">${ICON.wdh}${esc(regelText(p.wiederholung))}</span>`);
@@ -4193,12 +4577,21 @@ class PlanerPanel extends HTMLElement {
     this._menuBinden();
     root.getElementById("schnell").addEventListener("input", () => this._vorschau());
     root.getElementById("schnellform").addEventListener("submit", (e) => { e.preventDefault(); this._schnellAnlegen(); });
-    this._app.querySelectorAll("[data-ansicht]").forEach((b) => b.addEventListener("click", () => {
-      this._ansicht = b.dataset.ansicht;
+    const gehe = (ziel) => {
+      this._geheZu(ziel);
       if (!root.getElementById("schnell")?.value.trim()) this._eingabeOffen = false;
-      try { localStorage.setItem("planer.ansicht", this._ansicht); } catch (e) { /* egal */ }
+      try { localStorage.setItem("planer.reiter", this._ort()); } catch (e) { /* egal */ }
       this._zeichnen();
+    };
+    this._app.querySelectorAll("[data-haupt]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.haupt;
+      // Noch einmal auf den aktiven Reiter: zurück zur Übersicht
+      if (k === this._haupt()) { this._todoListe = undefined; this._projektId = ""; }
+      gehe(k === "schichten" ? "woche:schichten" : k === this._haupt() ? this._ort() : this._merk[k] || (k === "kalender" ? "woche:monat" : "todo"));
+      window.scrollTo?.(0, 0);
     }));
+    this._app.querySelectorAll("[data-geh]").forEach((b) => b.addEventListener("click", () => gehe(b.dataset.geh)));
+    this._todoBinden();
     this._app.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
       this._filter = b.dataset.filter;
       try { localStorage.setItem("planer.filter", this._filter); } catch (e) { /* egal */ }
@@ -4211,11 +4604,6 @@ class PlanerPanel extends HTMLElement {
     this._notizFilterBinden();
     this._projekteBinden();
     this._einkaufBinden(root);
-    this._app.querySelectorAll("[data-kal-ansicht]").forEach((b) => b.addEventListener("click", () => {
-      this._kalAnsicht = b.dataset.kalAnsicht;
-      try { localStorage.setItem("planer.kalansicht", this._kalAnsicht); } catch (e) { /* egal */ }
-      this._zeichnen();
-    }));
     this._schichtBinden();
     this._app.querySelectorAll("[data-monat]").forEach((b) => b.addEventListener("click", () => {
       const n = +b.dataset.monat;
@@ -4294,7 +4682,7 @@ class PlanerPanel extends HTMLElement {
         const id = e.dataTransfer.getData("text/plain");
         const a = this._finde(id);
         if (!a || a.datum === tag.dataset.tag) return;
-        await this._ws({ type: "planer/speichern", aufgabe: { id, datum: tag.dataset.tag, top: a.datum === tag.dataset.tag ? a.top : null } });
+        await this._ws({ type: "planer/speichern", aufgabe: { id, datum: tag.dataset.tag, top: a.top ? this._freierRang(a, tag.dataset.tag) : null } });
         this._sagen(`${a.titel} auf ${datumText(tag.dataset.tag)} gelegt`);
         await this._lesen();
       });
@@ -4378,12 +4766,11 @@ class PlanerPanel extends HTMLElement {
       this.shadowRoot.getElementById("schnell")?.focus();
       return;
     }
-    const aufgabe = { ...p, datum: p.datum ?? (this._ansicht === "eingang" ? null : this._ansicht === "heute" ? heute() : null) };
-    if (p.datum === undefined && this._ansicht === "heute") aufgabe.datum = heute();
+    const aufgabe = this._mitVorgabe(p);
     if (!aufgabe.person) aufgabe.person = this._filter !== "ich" && this._filter !== "alle" ? this._filter : this._daten.ich;
     await this._ws({ type: "planer/speichern", aufgabe });
     s.value = "";
-    this._sagen(`Hinzugefügt: ${p.titel}, ${aufgabe.datum ? datumText(aufgabe.datum) : "Eingang"}`);
+    this._sagen(`Hinzugefügt: ${p.titel}, ${aufgabe.datum ? datumText(aufgabe.datum) : "ohne Datum"}`);
     await this._lesen();
     this.shadowRoot.getElementById("schnell")?.focus();
   }
@@ -4391,8 +4778,7 @@ class PlanerPanel extends HTMLElement {
   _erweitert() {
     const s = this.shadowRoot.getElementById("schnell");
     const p = s.value.trim() ? parse(s.value, this._daten.personen) : {};
-    const aufgabe = { titel: "", teilaufgaben: [], ...p };
-    if (aufgabe.datum === undefined) aufgabe.datum = this._ansicht === "heute" ? heute() : null;
+    const aufgabe = { titel: "", teilaufgaben: [], ...this._mitVorgabe(p) };
     if (!aufgabe.person) aufgabe.person = this._filter !== "ich" && this._filter !== "alle" ? this._filter : this._daten.ich;
     s.value = "";
     this._oeffnen(aufgabe);
@@ -4411,6 +4797,16 @@ class PlanerPanel extends HTMLElement {
     if (art === "schicht-einst") return this._schichtEinstellung();
     if (art === "schicht-neu") return this._schichtForm(null);
     if (art === "erweitert") return this._erweitert();
+    if (art === "projekt-neu" || (art === "neu" && this._ansicht === "projekte" && !this._projekt() && this._narrow)) return this._projektNeu();
+    if (art === "zurueck") {
+      const war = this._projektId, liste = this._todoListe;
+      if (this._ansicht === "projekte") this._projektId = ""; else this._todoListe = undefined;
+      this._eingabeOffen = false;
+      this._zeichnen();
+      this._app.querySelector(war ? `[data-projekt="${CSS_escape(war)}"]` : `[data-tliste="${CSS_escape(liste || "")}"]`)?.focus();
+      return;
+    }
+    if (art === "neu" && this._narrow && this._haupt() === "kalender" && (this._daten.kalender || []).some((k) => k.schreiben)) return this._terminNeu();
     if (art === "neu" && this._ansicht === "notizen") {
       const person = this._filter !== "ich" && this._filter !== "alle" ? this._filter : this._daten.ich;
       return this._notizOeffnen({ titel: "", text: "", person, angeheftet: false }, true);
@@ -4453,8 +4849,8 @@ class PlanerPanel extends HTMLElement {
 
   async _verschieben(a, datum) {
     const vorher = { datum: a.datum || null, top: a.top || null };
-    await this._ws({ type: "planer/speichern", aufgabe: { id: a.id, datum, top: null } });
-    const text = datum ? `${a.titel} auf ${datumText(datum)} verschoben` : `${a.titel} in den Eingang gelegt`;
+    await this._ws({ type: "planer/speichern", aufgabe: { id: a.id, datum, top: a.top ? this._freierRang(a, datum) : null } });
+    const text = datum ? `${a.titel} auf ${datumText(datum)} verschoben` : `${a.titel}: ohne Datum`;
     this._sagen(text);
     this._hinweis(text, () => this._ws({ type: "planer/speichern", aufgabe: { id: a.id, ...vorher } }));
     await this._lesen();
@@ -4664,7 +5060,7 @@ class PlanerPanel extends HTMLElement {
       </div>
       <div class="reihe">
         <div class="feld"><label for="b-person">Für</label><select id="b-person">${personen.map(([id, n]) => `<option value="${esc(id)}" ${a.person === id ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-        <div class="feld"><label for="b-top">Top 3</label><select id="b-top">
+        <div class="feld"><label for="b-top">Wichtig (Rang 1 bis 3)</label><select id="b-top">
           <option value="">Keine</option>${[1, 2, 3].map((i) => `<option value="${i}" ${a.top === i ? "selected" : ""}>Rang ${i}</option>`).join("")}</select></div>
         <div class="feld"><label for="b-tags">Hashtags</label><input id="b-tags" value="${esc((a.tags || []).map((t) => "#" + t).join(" "))}" placeholder="#filament #bestellen"></div>
         <div class="feld"><label for="b-bereich">Bereich</label><input id="b-bereich" value="${esc(a.bereich || "")}" placeholder="z. B. werkstatt" list="b-bereiche"><datalist id="b-bereiche">${[...new Set([...Object.keys(BEREICH_STANDARD), ...d.aufgaben.map((x) => x.bereich).filter(Boolean)])].map((b) => `<option value="${esc(b)}">`).join("")}</datalist></div>
@@ -5058,29 +5454,60 @@ class PlanerPanel extends HTMLElement {
     url.catch(() => this._nBilder.delete(id));
     return url;
   }
-  _notizZeile(n) {
-    const d = this._daten;
+  // Pinnwand wie in der App: Angeheftetes zuerst, dann die neuesten, auf gleich lange Spalten verteilt
+  _notizenListeHtml() {
+    const alle = [...this._notizenGefiltert()].sort((a, b) => (b.angeheftet ? 1 : 0) - (a.angeheftet ? 1 : 0) || (b.geaendert || "").localeCompare(a.geaendert || ""));
+    if (!alle.length) return `<p class="leer">Keine passenden Notizen.</p>`;
+    const breit = this._app?.clientWidth || window.innerWidth;
+    const spalten = [...Array(this._narrow ? 2 : Math.max(2, Math.min(5, Math.floor(breit / 270))))].map(() => ({ h: 0, html: "" }));
+    for (const n of alle) {
+      const ziel = spalten.reduce((a, b) => (b.h < a.h ? b : a));
+      const { html, hoch } = this._notizKarte(n);
+      ziel.html += html; ziel.h += hoch;
+    }
+    return `<div class="pinnwand">${spalten.map((x) => `<ul class="nliste">${x.html}</ul>`).join("")}</div>`;
+  }
+  _notizKarte(n) {
+    const roh = (n.titel ? (n.text || "") : (n.text || "").split("\n").slice(1).join("\n")).split("\n");
+    const teile = [];
+    let hoch = 4, tabelle = null, mehr = false;
+    for (const z of roh) {
+      if (!z.trim()) { tabelle = null; continue; }
+      if (hoch >= 13) { mehr = true; break; }
+      const l = notizZeileLesen(z);
+      if (l.art === "table") {
+        const zellen = z.replace(/^\|\s?/, "").replace(/\s?\|\s*$/, "").split(/\s?\|\s?/).slice(0, 3);
+        if (!tabelle) { tabelle = []; teile.push(tabelle); }
+        tabelle.push(zellen); hoch += 1.3; continue;
+      }
+      tabelle = null;
+      if (l.art === "bild") { teile.push(`<span class="nbild" data-nbild="${l.id}"></span>`); hoch += 7; continue; }
+      const t = esc(notizKlartext(z).replace(/^[☐☑]\s?/, ""));
+      if (l.art === "check") teile.push(`<span class="ncheck ${l.ok ? "ok" : ""}"><i>${l.ok ? ICON.haken : ""}</i><span>${t}</span></span>`);
+      else teile.push(`<span class="nz ${l.art === "h1" || l.art === "h2" ? "kopf" : ""}">${t}</span>`);
+      hoch += Math.min(3, Math.ceil(z.length / 24));
+    }
     const fort = this._notizFortschritt(n);
-    const zeilen = (n.titel ? (n.text || "") : (n.text || "").split("\n").slice(1).join("\n")).split("\n").map((z) => z.trim()).filter(Boolean);
-    const ersteRoh = zeilen.find((z) => notizZeileLesen(z).art !== "check");
-    const erste = ersteRoh ? notizKlartext(ersteRoh) : "";
-    const vor = [];
-    if (fort.n) vor.push(`<span class="fort">${fort.ok}/${fort.n} erledigt</span>`);
-    if (erste) vor.push(esc(erste));
     const wer = this._werZeigen(n.person);
     const tags = this._notizTagsVon(n);
     const id = esc(n.id);
     const farbe = /^#[0-9a-f]{6}$/i.test(n.farbe || "") ? n.farbe : "";
     const farbName = farbe ? (NOTIZ_FARBEN.find(([, f]) => f === farbe.toLowerCase())?.[0] || "Farbe") : "";
-    return `<li class="nrow${farbe ? " nrow-farbe" : ""}" data-nid="${id}"${farbe ? ` style="--nf:${farbe}"` : ""}>
-      <div class="nrow-aktionen" aria-hidden="true"><button type="button" class="nrow-an" data-nanheften="${id}" tabindex="-1">${n.angeheftet ? "Lösen" : "Anheften"}</button><button type="button" class="nrow-weg" data-nloeschen="${id}" tabindex="-1">Löschen</button></div>
+    const fuss = [fort.n ? `${fort.ok} von ${fort.n}` : "", this._notizKurz(n.geaendert), ...tags.slice(0, 2).map((t) => `#${t}`)].filter(Boolean).join(" · ");
+    const html = `<li class="nrow${farbe ? " nrow-farbe" : ""}" data-nid="${id}"${farbe ? ` style="--nf:${farbe}"` : ""}>
       <button type="button" class="nrow-zeile" data-notiz="${id}" data-fokus="n-${id}">
-        <span class="nrow-titel"><span>${esc(notizOhneFett(this._notizTitel(n)))}</span>${farbe ? `<span class="sr">, ${esc(farbName)}</span>` : ""}${n.angeheftet ? `<span class="notiz-pin" title="Angeheftet">${ICON.pin}<span class="sr">Angeheftet</span></span>` : ""}${wer ? `<span class="sr">, für ${esc(this._name(n.person))}</span>${this._avatar(n.person, "nrow-av")}` : ""}</span>
-        <span class="nrow-unter"><span class="nrow-zeit">${esc(this._notizKurz(n.geaendert))}</span><span class="nrow-vor">${vor.join(" · ") || "Kein weiterer Text"}</span></span>
-        ${n.ordner || tags.length ? `<span class="nrow-meta">${n.ordner ? `<span class="nrow-ordner">${ICON.ordner}<span class="sr">Ordner </span>${esc(n.ordner)}</span>` : ""}${tags.slice(0, 4).map((t) => `<span class="nrow-tag">#${esc(t)}</span>`).join("")}${tags.length > 4 ? `<span class="nrow-tag">+${tags.length - 4}</span>` : ""}</span>` : ""}
+        <span class="nrow-titel"><span>${esc(notizOhneFett(this._notizTitel(n)))}</span>${farbe ? `<span class="sr">, ${esc(farbName)}</span>` : ""}${n.angeheftet ? `<span class="notiz-pin" title="Angeheftet">${ICON.pin}<span class="sr">Angeheftet</span></span>` : ""}</span>
+        ${teile.length ? `<span class="nvor">${teile.map((t) => Array.isArray(t) ? `<span class="ntab" style="--sp:${Math.max(...t.map((z) => z.length))}">${t.map((z) => z.map((c) => `<span>${esc(notizKlartext(c))}</span>`).join("")).join("")}</span>` : t).join("")}${mehr ? '<span class="nz">…</span>' : ""}</span>` : ""}
+        <span class="nfuss"><span>${esc(fuss)}</span>${wer ? `<span class="sr">, für ${esc(this._name(n.person))}</span>${this._avatar(n.person, "nrow-av")}` : ""}</span>
       </button>
       ${this._narrow ? "" : `<button type="button" class="mehr-knopf nrow-mehr" data-nmenue="${id}" data-fokus="nm-${id}" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen für ${esc(this._notizTitel(n))}" title="Aktionen (Rechtsklick)">${ICON.mehr}</button>`}
     </li>`;
+    return { html, hoch };
+  }
+  _notizBilderLaden(wurzel) {
+    wurzel.querySelectorAll("[data-nbild]").forEach((el) => this._notizBild(el.dataset.nbild)
+      .then((url) => { const i = new Image(); i.alt = ""; i.src = url; el.replaceChildren(i); })
+      .catch(() => { el.classList.add("fehlt"); el.textContent = "Bild ist nur in der App"; }));
   }
   _notizenHtml() {
     const sichtbar = this._notizenSichtbar();
@@ -5090,32 +5517,9 @@ class PlanerPanel extends HTMLElement {
     const suche = `<div class="suchfeld nsuche">${ICON.suche}<label class="sr" for="n-suche">Notizen durchsuchen</label><input id="n-suche" type="search" data-fokus="n-suche" placeholder="Notizen durchsuchen" value="${esc(this._nSuche || "")}" enterkeyhint="search" autocomplete="off"></div>`;
     return `${suche}<div id="n-listen">${this._notizenListeHtml()}</div>`;
   }
-  _notizenListeHtml() {
-    const alle = [...this._notizenGefiltert()].sort((a, b) => (b.geaendert || "").localeCompare(a.geaendert || ""));
-    if (!alle.length) return `<p class="leer">Keine passenden Notizen.</p>`;
-    const jahr = new Date().getFullYear();
-    const gruppen = new Map();
-    const dazu = (name, n) => { if (!gruppen.has(name)) gruppen.set(name, []); gruppen.get(name).push(n); };
-    for (const n of alle.filter((x) => x.angeheftet)) dazu("Angeheftet", n);
-    for (const n of alle.filter((x) => !x.angeheftet)) {
-      const t = this._notizTage(n.geaendert);
-      if (t === null) dazu("Älter", n);
-      else if (t <= 0) dazu("Heute", n);
-      else if (t === 1) dazu("Gestern", n);
-      else if (t <= 7) dazu("Vorherige 7 Tage", n);
-      else if (t <= 30) dazu("Vorherige 30 Tage", n);
-      else { const m = new Date(n.geaendert); dazu(m.getFullYear() === jahr ? MONATE[m.getMonth()] : `${MONATE[m.getMonth()]} ${m.getFullYear()}`, n); }
-    }
-    let i = 0;
-    return [...gruppen].map(([name, liste]) => { const id = `n-g${i++}`; return `<section class="ngruppe" aria-labelledby="${id}">
-      <h2 id="${id}">${esc(name)}</h2>
-      <ul class="nliste">${liste.map((n) => this._notizZeile(n)).join("")}</ul>
-    </section>`; }).join("");
-  }
   _notizListeBinden(wurzel) {
     wurzel.querySelectorAll("[data-notiz]").forEach((b) => b.addEventListener("click", () => { const n = this._notiz(b.dataset.notiz); if (n) this._notizOeffnen(n); }));
-    this._nOffen = null;
-    wurzel.querySelectorAll("li.nrow").forEach((li) => this._notizWischen(li));
+    this._notizBilderLaden(wurzel);
     this._notizKontextBinden(wurzel);
   }
   _notizFilterBinden() {
@@ -5129,47 +5533,6 @@ class PlanerPanel extends HTMLElement {
       this._notizListeBinden(ziel);
     });
     q?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); q.blur(); } });
-  }
-
-  // Wischen nach links zeigt „Anheften“ und „Löschen“ (nur Touch)
-  _notizWischen(li) {
-    const zeile = li.querySelector(".nrow-zeile");
-    const BREIT = 168;
-    const id = li.dataset.nid;
-    const schliessen = (el) => { el.classList.remove("offen"); if (this._nOffen === el) this._nOffen = null; };
-    let x0 = null, y0 = 0, dx = 0, aktiv = false, start = 0, nachWisch = false;
-    li.addEventListener("click", (e) => {
-      if (nachWisch) { nachWisch = false; e.stopPropagation(); e.preventDefault(); return; }
-      if (li.classList.contains("offen") && !e.target.closest(".nrow-aktionen")) { e.stopPropagation(); e.preventDefault(); schliessen(li); }
-    }, true);
-    li.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" || e.target.closest(".nrow-aktionen")) return;
-      if (this._nOffen && this._nOffen !== li) schliessen(this._nOffen);
-      x0 = e.clientX; y0 = e.clientY; dx = 0; aktiv = false; start = li.classList.contains("offen") ? -BREIT : 0;
-    });
-    li.addEventListener("pointermove", (e) => {
-      if (x0 === null) return;
-      if (li._lang) { x0 = null; return; }
-      dx = e.clientX - x0;
-      if (!aktiv && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(e.clientY - y0)) { aktiv = true; li.classList.add("zieht"); try { li.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
-      if (!aktiv) return;
-      zeile.style.transform = `translateX(${Math.max(-BREIT - 40, Math.min(0, start + dx))}px)`;
-    });
-    const ende = () => {
-      if (x0 === null) return;
-      x0 = null;
-      if (!aktiv) return;
-      const lage = start + dx;
-      aktiv = false; nachWisch = true;
-      setTimeout(() => { nachWisch = false; }, 400);
-      li.classList.remove("zieht");
-      zeile.style.transform = "";
-      if (lage < -BREIT / 2) { li.classList.add("offen"); this._nOffen = li; } else schliessen(li);
-    };
-    li.addEventListener("pointerup", ende);
-    li.addEventListener("pointercancel", ende);
-    li.querySelector("[data-nanheften]").addEventListener("click", () => { const n = this._notiz(id); if (n) this._notizAendern(n, { angeheftet: !n.angeheftet }, n.angeheftet ? "Anheften aufgehoben" : "Notiz angeheftet"); });
-    li.querySelector("[data-nloeschen]").addEventListener("click", () => { const n = this._notiz(id); if (n) this._notizLoeschen(n); });
   }
 
   _notizOeffnen(n, fokusText = false) {
@@ -5629,8 +5992,8 @@ class PlanerPanel extends HTMLElement {
       try { neu = await this._ws({ type: "planer/speichern", aufgabe: { titel, person: $("n-person").value, datum: null } }); } catch (err) { return; }
       const warOffen = el.dataset.art === "check" && el.dataset.ok !== "1";
       if (warOffen) haken(el, true, true);
-      this._sagen(`Aufgabe angelegt: ${titel}, im Eingang`);
-      toast(`Aufgabe „${titel}“ im Eingang`, async () => {
+      this._sagen(`Aufgabe angelegt: ${titel}, ohne Datum`);
+      toast(`Aufgabe „${titel}“ ohne Datum angelegt`, async () => {
         if (neu?.id) await this._ws({ type: "planer/loeschen", aufgabe_id: neu.id });
         if (warOffen && el.isConnected) haken(el, false, true);
       });
