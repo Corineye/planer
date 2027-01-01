@@ -97,7 +97,7 @@ class Sicherung:
             daten = json.loads(text)
         except ValueError as err:
             raise ValueError("Die Sicherung ist keine gültige Datei") from err
-        if not isinstance(daten, dict) or not all(isinstance(daten.get(k, {}), dict) for k in ("aufgaben", "notizen", "einstellungen", "wochen", "allgemein", "schichten")):
+        if not isinstance(daten, dict) or not all(isinstance(daten.get(k, {}), dict) for k in ("aufgaben", "notizen", "einstellungen", "wochen", "allgemein", "schichten", "projekte")):
             raise ValueError("Die Sicherung hat ein unbekanntes Format")
         await self.sichern(f"planer-vorher-{dt_util.now().strftime('%Y%m%d-%H%M%S')}.json")
         await self.planer.ersetzen(daten)

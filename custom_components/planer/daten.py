@@ -17,12 +17,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import GEMEINSAM, MAX_AUFGABEN, MAX_NOTIZEN, SPEICHER_SCHLUESSEL, SPEICHER_VERSION
+from .const import GEMEINSAM, MAX_ABSCHNITTE, MAX_AUFGABEN, MAX_NOTIZEN, MAX_PROJEKTE, SPEICHER_SCHLUESSEL, SPEICHER_VERSION
 from .wiederholung import fortschreiben, gueltig
 
 STANDARD_ERINNERUNGEN = [30, 180, 1440]
 UHRZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 MAX_VERLAUF = 60
+PROJEKT_ID = re.compile(r"^[0-9a-f]{12}$")
+PROJEKT_STATUS = ("aktiv", "pausiert", "fertig")
 
 
 def _datum(wert: Any) -> str | None:
@@ -46,6 +48,7 @@ class Planer:
         self._store: Store = Store(hass, SPEICHER_VERSION, SPEICHER_SCHLUESSEL)
         self.aufgaben: dict[str, dict[str, Any]] = {}
         self.notizen: dict[str, dict[str, Any]] = {}
+        self.projekte: dict[str, dict[str, Any]] = {}  # Schritte sind Aufgaben mit dem Feld „projekt“
         self.einstellungen: dict[str, dict[str, Any]] = {}
         self.wochen: dict[str, dict[str, dict[str, Any]]] = {}  # Person → Kalenderwoche (2026-W47) → Ziele, Notiz
         self.allgemein: dict[str, Any] = {}
@@ -58,6 +61,7 @@ class Planer:
         daten = await self._store.async_load() or {}
         self.aufgaben = daten.get("aufgaben", {})
         self.notizen = daten.get("notizen", {})
+        self.projekte = daten.get("projekte", {})
         self.einstellungen = daten.get("einstellungen", {})
         self.wochen = daten.get("wochen", {})
         self.allgemein = daten.get("allgemein", {})
@@ -144,6 +148,9 @@ class Planer:
     def notizen_fuer(self, benutzer_id: str | None) -> list[dict[str, Any]]:
         return [n for n in self.notizen.values() if self.sichtbar(n, benutzer_id)]
 
+    def projekte_fuer(self, benutzer_id: str | None) -> list[dict[str, Any]]:
+        return [p for p in self.projekte.values() if self.sichtbar(p, benutzer_id)]
+
     # --- Ändern -------------------------------------------------------------------------------
 
     @callback
@@ -153,12 +160,13 @@ class Planer:
 
     def alles(self) -> dict[str, Any]:
         return {"aufgaben": self.aufgaben, "notizen": self.notizen, "einstellungen": self.einstellungen, "wochen": self.wochen, "allgemein": self.allgemein,
-                "schichten": self.schichten}
+                "schichten": self.schichten, "projekte": self.projekte}
 
     async def ersetzen(self, daten: dict[str, Any]) -> None:
         """Ersetzt den ganzen Bestand (Wiederherstellen aus einer Sicherung) und meldet es allen Geräten."""
         self.aufgaben = daten.get("aufgaben", {})
         self.notizen = daten.get("notizen", {})
+        self.projekte = daten.get("projekte", {})
         self.einstellungen = daten.get("einstellungen", {})
         self.wochen = daten.get("wochen", {})
         self.allgemein = daten.get("allgemein", {})
@@ -232,6 +240,19 @@ class Planer:
                 a["reihenfolge"] = float(roh["reihenfolge"])
             except (TypeError, ValueError):
                 pass
+        if "projekt" in roh:
+            pid = str(roh["projekt"] or "")
+            p = self.projekte.get(pid)
+            if p is not None and (self.sichtbar(p, benutzer_id) or a.get("projekt") == pid):
+                if a.get("projekt") != pid:
+                    a["abschnitt"] = ""
+                a["projekt"] = pid
+            else:
+                a["projekt"] = None
+        if "abschnitt" in roh or "projekt" in roh:
+            p = self.projekte.get(a.get("projekt") or "") or {}
+            abschnitt = str(roh.get("abschnitt", a.get("abschnitt")) or "")
+            a["abschnitt"] = abschnitt if any(x["id"] == abschnitt for x in p.get("abschnitte") or []) else ""
         if not alt:
             a.setdefault("titel", "Ohne Titel")
             a.setdefault("person", benutzer_id or GEMEINSAM)
@@ -375,6 +396,88 @@ class Planer:
         if not self.sichtbar(n, benutzer_id):
             raise PermissionError("Diese Notiz gehört einer anderen Person.")
         del self.notizen[notiz_id]
+        await self._sichern()
+
+    async def projekt_speichern(self, roh: dict[str, Any], benutzer_id: str | None) -> dict[str, Any]:
+        """Legt ein Projekt an oder ändert die mitgeschickten Felder.
+
+        Die ID eines neuen Projekts darf vom Gerät kommen: So kann die App ein Projekt samt Schritten ohne Netz anlegen,
+        und ein zweites Senden nach einem Verbindungsabbruch legt nichts doppelt an.
+        """
+        pid = str(roh.get("id") or "")
+        alt = self.projekte.get(pid)
+        if alt is None:
+            if not _text(roh.get("name"), 100):
+                if pid:
+                    raise KeyError("Projekt nicht gefunden.")
+                raise ValueError("Bitte einen Namen eingeben.")
+            if len(self.projekte) >= MAX_PROJEKTE:
+                raise ValueError("Zu viele Projekte gespeichert. Bitte alte löschen.")
+        elif not self.sichtbar(alt, benutzer_id):
+            raise PermissionError("Dieses Projekt gehört einer anderen Person.")
+        p: dict[str, Any] = dict(alt or {})
+        jetzt = dt_util.now().isoformat(timespec="seconds")
+        if _text(roh.get("name"), 100):
+            p["name"] = _text(roh["name"], 100)
+        if "notiz" in roh:
+            p["notiz"] = _text(roh["notiz"], 4000)
+        if "art" in roh:
+            p["art"] = _text(roh["art"], 40)
+        if "bereich" in roh:
+            p["bereich"] = _text(roh["bereich"], 40).lstrip("#").lower()
+        if "person" in roh:
+            w = roh["person"]
+            p["person"] = w if w == GEMEINSAM or any(x["id"] == w for x in self.personen) else (benutzer_id or GEMEINSAM)
+        if "farbe" in roh:
+            f = str(roh["farbe"] or "").strip()
+            p["farbe"] = f.lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", f) else ""
+        if "ziel" in roh:
+            p["ziel"] = _datum(roh["ziel"])
+        if "status" in roh:
+            p["status"] = roh["status"] if roh["status"] in PROJEKT_STATUS else "aktiv"
+        if "angeheftet" in roh:
+            p["angeheftet"] = bool(roh["angeheftet"])
+        if "abschnitte" in roh:
+            sauber: list[dict[str, str]] = []
+            for x in roh["abschnitte"] if isinstance(roh["abschnitte"], list) else []:
+                if not isinstance(x, dict) or not _text(x.get("name"), 60) or len(sauber) >= MAX_ABSCHNITTE:
+                    continue
+                aid = _text(x.get("id"), 12) or uuid.uuid4().hex[:8]
+                if all(y["id"] != aid for y in sauber):
+                    sauber.append({"id": aid, "name": _text(x.get("name"), 60)})
+            p["abschnitte"] = sauber
+        if alt is None:
+            p.update(id=pid if PROJEKT_ID.match(pid) else uuid.uuid4().hex[:12], erstellt=jetzt, erstellt_von=benutzer_id)
+            p.setdefault("person", benutzer_id or GEMEINSAM)
+            for feld in ("notiz", "art", "bereich", "farbe"):
+                p.setdefault(feld, "")
+            p.setdefault("ziel", None)
+            p.setdefault("status", "aktiv")
+            p.setdefault("angeheftet", False)
+            p.setdefault("abschnitte", [])
+        p["geaendert"] = jetzt
+        self.projekte[p["id"]] = p
+        # Schritte aus gelöschten Abschnitten stehen wieder ohne Abschnitt im Projekt
+        ids = {x["id"] for x in p["abschnitte"]}
+        for a in self.aufgaben.values():
+            if a.get("projekt") == p["id"] and a.get("abschnitt") and a["abschnitt"] not in ids:
+                a["abschnitt"] = ""
+        await self._sichern()
+        return p
+
+    async def projekt_loeschen(self, projekt_id: str, schritte: bool, benutzer_id: str | None) -> None:
+        """Löscht ein Projekt. Mit ``schritte`` auch dessen Aufgaben, sonst bleiben sie als normale Aufgaben stehen."""
+        p = self.projekte.get(projekt_id)
+        if p is None:
+            return
+        if not self.sichtbar(p, benutzer_id):
+            raise PermissionError("Dieses Projekt gehört einer anderen Person.")
+        del self.projekte[projekt_id]
+        for a in [x for x in self.aufgaben.values() if x.get("projekt") == projekt_id]:
+            if schritte and self.sichtbar(a, benutzer_id):
+                del self.aufgaben[a["id"]]
+            else:
+                a.update(projekt=None, abschnitt="")
         await self._sichern()
 
     async def woche(self, person: str, kw: str, ziele: list[dict[str, Any]], notiz: str) -> dict[str, Any]:
